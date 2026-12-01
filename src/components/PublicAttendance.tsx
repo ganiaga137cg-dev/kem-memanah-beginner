@@ -75,6 +75,9 @@ export default function PublicAttendance({ token }: { token: string }) {
     } else {
       setData(result);
       setError("");
+      if (result.sessions.some((item) => item.checkin_window_open && !item.attendance_confirmed)) {
+        setActiveTab("kehadiran");
+      }
     }
     setLoading(false);
   }
@@ -105,9 +108,10 @@ export default function PublicAttendance({ token }: { token: string }) {
             ...item, attendance_confirmed: true, marked_at: result.marked_at,
           } : item),
         } : current);
+        setActiveTab("utama");
         setNotice(result.already_confirmed
           ? "Kehadiran sesi ini memang telah disahkan sebelum ini."
-          : "Kehadiran berjaya disahkan.");
+          : "Kehadiran berjaya disahkan. Selamat datang ke Papan Pemuka Peserta.");
       }
     } catch (locationError) {
       const geoError = locationError as GeolocationPositionError | Error;
