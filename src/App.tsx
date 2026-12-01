@@ -2,6 +2,8 @@ import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import QRCode from "qrcode";
+import PublicAttendance from "./components/PublicAttendance";
 
 type Page = "dashboard" | "camps" | "participants" | "attendance" | "scoring" | "league" | "ranking" | "reports" | "settings";
 
@@ -82,6 +84,7 @@ type TrainingSession = {
   status: string;
 };
 type AttendanceStatus = "hadir" | "tidak_hadir" | "lewat" | "bersebab";
+type QRCard = { fullName: string; participantCode: string; campName: string; image: string };
 
 const statusLabels: Record<Camp["status"], string> = {
   draft: "Draf",
@@ -149,6 +152,8 @@ function App() {
     venue: "",
   });
   const [newMemberId, setNewMemberId] = useState("");
+  const publicQrToken = useMemo(() => new URLSearchParams(window.location.search).get("qr")?.trim() ?? "", []);
+  const [qrCard, setQrCard] = useState<QRCard | null>(null);
 
   useEffect(() => {
     if (!client) {
@@ -370,6 +375,41 @@ function App() {
     await loadWorkspace();
   }
 
+  async function generateParticipantQr(person: Participant) {
+    if (!client || !selectedCampId || !selectedCamp) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      const { data, error } = await client.functions.invoke<{
+        token: string;
+        participant: { full_name: string; participant_code: string };
+        camp: { camp_name: string };
+      }>("issue-camp-participant-qr", {
+        body: { camp_id: selectedCampId, participant_id: person.id },
+      });
+      if (error || !data?.token) {
+        setNotice(error?.message || "QR peserta tidak berjaya dijana.");
+        return;
+      }
+      const attendeeUrl = new URL(window.location.href);
+      attendeeUrl.search = "";
+      attendeeUrl.hash = "";
+      attendeeUrl.searchParams.set("qr", data.token);
+      const image = await QRCode.toDataURL(attendeeUrl.toString(), { width: 420, margin: 2, errorCorrectionLevel: "H" });
+      setQrCard({
+        fullName: data.participant.full_name,
+        participantCode: data.participant.participant_code,
+        campName: data.camp.camp_name,
+        image,
+      });
+      setNotice("Kad QR berjaya dijana. Cetak dan serahkan kepada peserta.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Ralat semasa menjana kad QR.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function createTrainingSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client || !selectedCampId) return;
@@ -435,6 +475,8 @@ function App() {
     );
   }
 
+  if (publicQrToken) return <PublicAttendance token={publicQrToken} />;
+
   if (session && (!accessCheckReady || accessAllowed === null)) {
     return <div className="loading-screen"><div className="loading-mark">KB</div><p>Menyemak akses akaun…</p></div>;
   }
@@ -490,7 +532,8 @@ function App() {
             </form>
             <button className="text-button" type="button" onClick={handleResetPassword} disabled={busy}>Lupa kata laluan?</button>
             {notice && <div className="notice notice-error">{notice}</div>}
-            <div className="login-footnote">Akses terhad kepada pengguna yang telah dijemput oleh pentadbir.</div>
+            <div className="participant-access-note"><strong>Peserta Kem Recurve Siri 1?</strong><p>Tiada login diperlukan. Imbas kod QR pada kad peserta menggunakan kamera telefon untuk membuka ruang peserta.</p></div>
+            <div className="login-footnote">Akses staf terhad kepada pengguna yang telah dijemput oleh pentadbir.</div>
           </div>
         </div>
       </div>
@@ -635,7 +678,7 @@ function App() {
                 <div className="detail-heading"><div><div className="eyebrow">BUTIRAN KEM</div><h3>{selectedCamp.camp_name}</h3></div><span>{selectedCampMembers.length} peserta</span></div>
                 <div className="detail-meta"><span>Lokasi: {selectedCamp.location || "Belum ditetapkan"}</span><span>Tarikh: {formatDate(selectedCamp.start_date)}{selectedCamp.end_date ? ` – ${formatDate(selectedCamp.end_date)}` : ""}</span></div>
                 <div className="detail-subheading">Peserta berdaftar</div>
-                {selectedCampMembers.length === 0 ? <p className="muted-copy">Belum ada peserta dalam kem ini.</p> : <div className="mini-list">{selectedCampMembers.map((membership) => { const person = participants.find((item) => item.id === membership.participant_id); return person ? <div key={membership.id}><span className="mini-avatar">{person.full_name.charAt(0).toUpperCase()}</span><span><strong>{person.full_name}</strong><small>{person.participant_code}</small></span></div> : null; })}</div>}
+                {selectedCampMembers.length === 0 ? <p className="muted-copy">Belum ada peserta dalam kem ini.</p> : <div className="mini-list">{selectedCampMembers.map((membership) => { const person = participants.find((item) => item.id === membership.participant_id); return person ? <div className="mini-member-row" key={membership.id}><span className="mini-avatar">{person.full_name.charAt(0).toUpperCase()}</span><span className="mini-member-copy"><strong>{person.full_name}</strong><small>{person.participant_code}</small></span><button className="mini-qr-button" type="button" disabled={busy} onClick={() => void generateParticipantQr(person)}>Kad QR</button></div> : null; })}</div>}
                 <form className="inline-form" onSubmit={addParticipantToCamp}>
                   <select value={newMemberId} onChange={(event) => setNewMemberId(event.target.value)} required>
                     <option value="">Pilih peserta untuk dimasukkan</option>
@@ -719,6 +762,28 @@ function App() {
             <span className="placeholder-status">Modul ini akan dibuka dalam fasa pembangunan seterusnya.</span>
             <button className="secondary-button" type="button" onClick={() => setPage("dashboard")}>Kembali ke papan pemuka</button>
           </section>
+        )}
+
+        {qrCard && (
+          <div className="qr-modal-backdrop" role="dialog" aria-modal="true" aria-label="Kad QR peserta">
+            <section className="qr-modal">
+              <button className="qr-modal-close" type="button" onClick={() => setQrCard(null)}>Tutup ✕</button>
+              <div className="qr-print-card">
+                <div className="qr-print-brand">KEM MEMANAH BEGINNER</div>
+                <div className="qr-print-camp">{qrCard.campName}</div>
+                <h2>{qrCard.fullName}</h2>
+                <div className="qr-print-id">{qrCard.participantCode}</div>
+                <img src={qrCard.image} alt={"Kod QR kehadiran untuk " + qrCard.fullName} />
+                <strong>Imbas menggunakan kamera telefon untuk membuka ruang peserta.</strong>
+                <p>Kad ini milik peserta berdaftar. Jangan kongsi kod QR dengan orang lain.</p>
+              </div>
+              <div className="qr-modal-actions">
+                <button className="primary-button" type="button" onClick={() => window.print()}>Cetak Kad QR</button>
+                <button className="secondary-button" type="button" onClick={() => setQrCard(null)}>Tutup</button>
+              </div>
+              <p className="qr-modal-warning">Jika QR dijana semula, kad QR lama akan terbatal.</p>
+            </section>
+          </div>
         )}
 
         <footer className="page-footer"><span>KEM MEMANAH BEGINNER</span><span>FASA 1 · PENGURUSAN KEM & PESERTA</span></footer>
