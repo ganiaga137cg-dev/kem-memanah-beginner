@@ -23,6 +23,7 @@ jobs:
       - name: Jana lockfile npm
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
       - name: Simpan lockfile ke GitHub
+        if: github.event_name == 'push'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
