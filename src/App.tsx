@@ -5,24 +5,27 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import QRCode from "qrcode";
 import PublicAttendance from "./components/PublicAttendance";
 
-type Page = "dashboard" | "camps" | "participants" | "attendance" | "scoring" | "league" | "ranking" | "reports" | "settings";
+type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "ranking" | "reports" | "announcements" | "settings";
 
 const navSections: { label: string; items: { page: Page; label: string; icon: string; available: boolean }[] }[] = [
   { label: "UTAMA", items: [
     { page: "dashboard", label: "Papan Pemuka", icon: "▦", available: true },
     { page: "camps", label: "Pengurusan Kem", icon: "⌂", available: true },
-    { page: "participants", label: "Pangkalan Peserta", icon: "◎", available: true },
+    { page: "program", label: "Jadual Program", icon: "◷", available: false },
+    { page: "participants", label: "Senarai Peserta", icon: "◎", available: true },
   ] },
   { label: "PENGURUSAN LATIHAN", items: [
     { page: "attendance", label: "Kehadiran", icon: "✓", available: true },
-    { page: "scoring", label: "Skor Kelayakan", icon: "⊙", available: false },
-    { page: "league", label: "Liga ER", icon: "⚔", available: false },
+    { page: "arrows", label: "Kiraan Anak Panah", icon: "➶", available: false },
+    { page: "scoring", label: "Skor Memanah", icon: "⊙", available: false },
+    { page: "elimination", label: "Elimination Round", icon: "⚔", available: false },
   ] },
   { label: "PRESTASI", items: [
-    { page: "ranking", label: "Ranking", icon: "↗", available: false },
+    { page: "ranking", label: "Ranking Keseluruhan", icon: "↗", available: false },
     { page: "reports", label: "Laporan", icon: "▤", available: false },
   ] },
   { label: "SISTEM", items: [
+    { page: "announcements", label: "Pengumuman", icon: "◉", available: false },
     { page: "settings", label: "Tetapan", icon: "⚙", available: false },
   ] },
 ];
@@ -30,24 +33,30 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
 const pageTitles: Record<Page, string> = {
   dashboard: "Papan Pemuka",
   camps: "Pengurusan Kem",
-  participants: "Pangkalan Data Peserta",
+  program: "Jadual Program",
+  participants: "Senarai Peserta",
   attendance: "Rekod Kehadiran",
-  scoring: "Skor Kelayakan",
-  league: "Liga Elimination Round",
-  ranking: "Ranking Peserta",
+  arrows: "Kiraan Anak Panah",
+  scoring: "Skor Memanah",
+  elimination: "Elimination Round",
+  ranking: "Ranking Keseluruhan",
   reports: "Laporan & Analitik",
+  announcements: "Pengumuman",
   settings: "Tetapan Sistem",
 };
 
 const pageDescriptions: Record<Page, string> = {
   dashboard: "Ringkasan keseluruhan aktiviti kem memanah.",
   camps: "Daftar dan urus siri kem memanah.",
-  participants: "Pangkalan data peserta dan profil pemanah.",
+  program: "Jadual harian, masa latihan, aktiviti dan pengisian program kem.",
+  participants: "Pangkalan data peserta, profil dan gambar pemanah.",
   attendance: "Rekod kehadiran peserta mengikut sesi latihan.",
-  scoring: "Rekod skor kelayakan mengikut jarak, set, end dan anak panah.",
-  league: "Urus liga latihan format Round Robin dan kiraan mata set.",
-  ranking: "Pantau kedudukan, pencapaian dan rekod peribadi peserta.",
+  arrows: "Rekod jumlah anak panah harian dan pengesahan jurulatih.",
+  scoring: "Rekod skor memanah mengikut jarak, set, end dan anak panah.",
+  elimination: "Jadual perlawanan, bracket, keputusan dan pemenang Elimination Round.",
+  ranking: "Kedudukan keseluruhan berdasarkan prestasi dan mata merit.",
   reports: "Hasilkan ringkasan kem, prestasi dan laporan PDF.",
+  announcements: "Hebahan jadual, perubahan masa dan makluman rasmi kem.",
   settings: "Pengurusan akaun staf dan konfigurasi sistem.",
 };
 type Camp = {
@@ -753,9 +762,9 @@ function App() {
           </section>
         )}
 
-        {(["scoring", "league", "ranking", "reports", "settings"] as Page[]).includes(page) && (
+        {(["program", "arrows", "scoring", "elimination", "ranking", "reports", "announcements", "settings"] as Page[]).includes(page) && (
           <section className="module-placeholder">
-            <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "league" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : "⚙"}</div>
+            <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "elimination" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : page === "arrows" ? "➶" : page === "program" ? "◷" : page === "announcements" ? "◉" : "⚙"}</div>
             <span className="eyebrow">MODUL DALAM PERANCANGAN</span>
             <h2>{pageTitles[page]}</h2>
             <p>{pageDescriptions[page]}</p>
