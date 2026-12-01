@@ -183,7 +183,7 @@ export default function PublicAttendance({ token }: { token: string }) {
   async function submitArrowCount() {
     if (!client || arrowBusy) return;
     const normalized = arrowValue.trim();
-    if (!/^(0|[1-9]\\d{0,3}|5000)$/.test(normalized)) {
+    if (!/^(0|[1-9]\d{0,3}|5000)$/.test(normalized)) {
       setError("Masukkan jumlah anak panah bulat antara 0 hingga 5,000.");
       return;
     }
