@@ -11,7 +11,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
   { label: "UTAMA", items: [
     { page: "dashboard", label: "Papan Pemuka", icon: "▦", available: true },
     { page: "camps", label: "Pengurusan Kem", icon: "⌂", available: true },
-    { page: "program", label: "Jadual Program", icon: "◷", available: false },
+    { page: "program", label: "Jadual Program", icon: "◷", available: true },
     { page: "participants", label: "Senarai Peserta", icon: "◎", available: true },
   ] },
   { label: "PENGURUSAN LATIHAN", items: [
@@ -823,7 +823,7 @@ function App() {
                 <div className="program-timeline">
                   {programItems.filter((item) => item.program_date === date).map((item) => (
                     <div className={"program-timeline-item category-" + item.activity_category} key={item.id}>
-                      <div className="program-time-column"><strong>{item.start_time ? formatClock(item.start_time) : "—"}</strong><span>{item.end_time ? formatClock(item.end_time) : item.start_time ? "hingga selesai" : "masa belum ditetapkan"}</span></div>
+                      <div className="program-time-column"><strong>{item.start_time ? formatClock(item.start_time) : "—"}</strong><span>{item.end_time ? formatClock(item.end_time) : item.start_time ? "tamat belum ditetapkan" : "masa belum ditetapkan"}</span></div>
                       <div className="program-timeline-marker"><span /></div>
                       <div className="program-activity-card">
                         <div className="program-activity-top"><span className="program-category">{programCategoryLabels[item.activity_category] ?? "Aktiviti"}</span>{item.is_parallel && <span className="program-parallel">Aktiviti serentak</span>}</div>
