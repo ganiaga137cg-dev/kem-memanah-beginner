@@ -1,102 +1,541 @@
-import { isSupabaseConfigured } from "./lib/supabase";
+import { useEffect, useMemo, useState } from "react";
+import type { Session } from "@supabase/supabase-js";
+import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
-const modules = [
-  { number: "01", title: "Pengurusan Kem", description: "Daftar dan urus setiap siri kem memanah.", status: "Asas modul" },
-  { number: "02", title: "Peserta", description: "Profil, maklumat sekolah dan rekod peserta.", status: "Asas modul" },
-  { number: "03", title: "Skor Kelayakan", description: "Rekod skor mengikut jarak, set dan end.", status: "Akan dibina" },
-  { number: "04", title: "Kehadiran", description: "Pantau kehadiran peserta sepanjang kem.", status: "Akan dibina" },
-  { number: "05", title: "Liga ER", description: "Urus perlawanan latihan format semua lawan semua.", status: "Akan dibina" },
-  { number: "06", title: "Ranking & Laporan", description: "Kedudukan, rekod peribadi dan rumusan prestasi.", status: "Akan dibina" },
-];
+type Page = "dashboard" | "camps" | "participants" | "attendance";
+type Camp = {
+  id: string;
+  camp_code: string | null;
+  camp_name: string;
+  location: string | null;
+  start_date: string;
+  end_date: string | null;
+  status: "draft" | "planned" | "ongoing" | "completed" | "cancelled";
+};
+type Participant = {
+  id: string;
+  participant_code: string;
+  full_name: string;
+  gender: "lelaki" | "perempuan" | "tidak_dinyatakan" | null;
+  birth_date: string | null;
+  school_name: string | null;
+};
+type CampParticipant = {
+  id: string;
+  camp_id: string;
+  participant_id: string;
+  registration_status: "active" | "completed" | "withdrawn";
+};
+type TrainingSession = {
+  id: string;
+  camp_id: string;
+  session_title: string;
+  session_date: string;
+  session_type: string;
+  start_time: string | null;
+  end_time: string | null;
+  status: string;
+};
+type AttendanceStatus = "hadir" | "tidak_hadir" | "lewat" | "bersebab";
+
+const statusLabels: Record<Camp["status"], string> = {
+  draft: "Draf",
+  planned: "Dirancang",
+  ongoing: "Sedang berlangsung",
+  completed: "Selesai",
+  cancelled: "Dibatalkan",
+};
+const attendanceLabels: Record<AttendanceStatus, string> = {
+  hadir: "Hadir",
+  tidak_hadir: "Tidak hadir",
+  lewat: "Lewat",
+  bersebab: "Tidak hadir bersebab",
+};
+
+function formatDate(value?: string | null) {
+  if (!value) return "Belum ditetapkan";
+  return new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T00:00:00`));
+}
 
 function App() {
+  const client = supabase;
+  const [authReady, setAuthReady] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [page, setPage] = useState<Page>("dashboard");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [camps, setCamps] = useState<Camp[]>([]);
+  const [participants, setParticipants] = useState<Participant[]>([]);
+  const [memberships, setMemberships] = useState<CampParticipant[]>([]);
+  const [trainingSessions, setTrainingSessions] = useState<TrainingSession[]>([]);
+  const [selectedCampId, setSelectedCampId] = useState("");
+  const [attendanceCampId, setAttendanceCampId] = useState("");
+  const [attendanceSessionId, setAttendanceSessionId] = useState("");
+  const [attendanceValues, setAttendanceValues] = useState<Record<string, AttendanceStatus>>({});
+  const [search, setSearch] = useState("");
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const [campForm, setCampForm] = useState({
+    camp_code: "",
+    camp_name: "",
+    location: "",
+    start_date: "",
+    end_date: "",
+  });
+  const [participantForm, setParticipantForm] = useState({
+    full_name: "",
+    gender: "lelaki",
+    birth_date: "",
+    school_name: "",
+    school_level: "",
+    guardian_name: "",
+    guardian_phone: "",
+    contact_phone: "",
+  });
+  const [sessionForm, setSessionForm] = useState({
+    session_title: "",
+    session_date: "",
+    start_time: "",
+    end_time: "",
+    venue: "",
+  });
+  const [newMemberId, setNewMemberId] = useState("");
+
+  useEffect(() => {
+    if (!client) {
+      setAuthReady(true);
+      return;
+    }
+    let mounted = true;
+    client.auth.getSession().then(({ data }) => {
+      if (mounted) {
+        setSession(data.session);
+        setAuthReady(true);
+      }
+    });
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthReady(true);
+    });
+    return () => {
+      mounted = false;
+      subscription.unsubscribe();
+    };
+  }, [client]);
+
+  async function loadWorkspace() {
+    if (!client) return;
+    const [campResult, participantResult, memberResult, sessionResult] = await Promise.all([
+      client.from("camps").select("*").order("start_date", { ascending: false }),
+      client.from("participants").select("id,participant_code,full_name,gender,birth_date,school_name").order("full_name"),
+      client.from("camp_participants").select("id,camp_id,participant_id,registration_status"),
+      client.from("training_sessions").select("id,camp_id,session_title,session_date,session_type,start_time,end_time,status").order("session_date", { ascending: false }),
+    ]);
+    const firstError = campResult.error || participantResult.error || memberResult.error || sessionResult.error;
+    if (firstError) {
+      setNotice(`Gagal memuatkan data: ${firstError.message}`);
+      return;
+    }
+    const nextCamps = (campResult.data ?? []) as Camp[];
+    setCamps(nextCamps);
+    setParticipants((participantResult.data ?? []) as Participant[]);
+    setMemberships((memberResult.data ?? []) as CampParticipant[]);
+    setTrainingSessions((sessionResult.data ?? []) as TrainingSession[]);
+    setSelectedCampId((current) => current || nextCamps[0]?.id || "");
+    setAttendanceCampId((current) => current || nextCamps[0]?.id || "");
+  }
+
+  useEffect(() => {
+    if (session?.user.id) void loadWorkspace();
+    else {
+      setCamps([]);
+      setParticipants([]);
+      setMemberships([]);
+      setTrainingSessions([]);
+    }
+    // Load once after an authenticated session becomes available.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.user.id]);
+
+  useEffect(() => {
+    if (!client || !attendanceSessionId) {
+      setAttendanceValues({});
+      return;
+    }
+    let active = true;
+    async function loadAttendance() {
+      const { data, error } = await client
+        .from("attendance")
+        .select("participant_id,attendance_status")
+        .eq("session_id", attendanceSessionId);
+      if (!active) return;
+      if (error) {
+        setNotice(`Gagal memuatkan kehadiran: ${error.message}`);
+        return;
+      }
+      const values: Record<string, AttendanceStatus> = {};
+      for (const row of data ?? []) {
+        values[row.participant_id] = row.attendance_status as AttendanceStatus;
+      }
+      setAttendanceValues(values);
+    }
+    void loadAttendance();
+    return () => { active = false; };
+  }, [client, attendanceSessionId]);
+
+  const selectedCamp = camps.find((camp) => camp.id === selectedCampId);
+  const selectedCampMembers = memberships.filter((item) => item.camp_id === selectedCampId && item.registration_status === "active");
+  const availableParticipants = participants.filter((participant) => !selectedCampMembers.some((member) => member.participant_id === participant.id));
+  const sessionsForAttendance = useMemo(
+    () => trainingSessions.filter((item) => item.camp_id === attendanceCampId),
+    [trainingSessions, attendanceCampId],
+  );
+  const currentAttendanceSession = sessionsForAttendance.find((item) => item.id === attendanceSessionId);
+  const attendanceRoster = memberships
+    .filter((item) => item.camp_id === attendanceCampId && item.registration_status === "active")
+    .map((item) => participants.find((person) => person.id === item.participant_id))
+    .filter((person): person is Participant => Boolean(person))
+    .sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const filteredParticipants = participants.filter((person) =>
+    [person.full_name, person.participant_code, person.school_name ?? ""].some((value) => value.toLowerCase().includes(search.toLowerCase())),
+  );
+
+  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client) return;
+    setBusy(true);
+    setNotice("");
+    const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
+    setBusy(false);
+    if (error) setNotice(`Log masuk tidak berjaya: ${error.message}`);
+  }
+
+  async function handleResetPassword() {
+    if (!client || !email.trim()) {
+      setNotice("Masukkan alamat e-mel dahulu untuk menetapkan semula kata laluan.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+    setBusy(false);
+    setNotice(error ? error.message : "Pautan tetapan semula kata laluan telah diminta. Semak e-mel anda.");
+  }
+
+  async function handleSignOut() {
+    if (!client) return;
+    await client.auth.signOut();
+    setPage("dashboard");
+  }
+
+  async function createCamp(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client) return;
+    setBusy(true);
+    setNotice("");
+    const { error } = await client.from("camps").insert({
+      camp_code: campForm.camp_code.trim() || null,
+      camp_name: campForm.camp_name.trim(),
+      location: campForm.location.trim() || null,
+      start_date: campForm.start_date,
+      end_date: campForm.end_date || null,
+    });
+    setBusy(false);
+    if (error) {
+      setNotice(`Kem tidak berjaya disimpan: ${error.message}`);
+      return;
+    }
+    setCampForm({ camp_code: "", camp_name: "", location: "", start_date: "", end_date: "" });
+    setNotice("Kem baharu berjaya didaftarkan.");
+    await loadWorkspace();
+  }
+
+  async function createParticipant(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client) return;
+    setBusy(true);
+    setNotice("");
+    const { error } = await client.from("participants").insert({
+      full_name: participantForm.full_name.trim(),
+      gender: participantForm.gender,
+      birth_date: participantForm.birth_date || null,
+      school_name: participantForm.school_name.trim() || null,
+      school_level: participantForm.school_level.trim() || null,
+      guardian_name: participantForm.guardian_name.trim() || null,
+      guardian_phone: participantForm.guardian_phone.trim() || null,
+      contact_phone: participantForm.contact_phone.trim() || null,
+    });
+    setBusy(false);
+    if (error) {
+      setNotice(`Peserta tidak berjaya disimpan: ${error.message}`);
+      return;
+    }
+    setParticipantForm({
+      full_name: "", gender: "lelaki", birth_date: "", school_name: "",
+      school_level: "", guardian_name: "", guardian_phone: "", contact_phone: "",
+    });
+    setNotice("Peserta berjaya didaftarkan.");
+    await loadWorkspace();
+  }
+
+  async function addParticipantToCamp(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || !selectedCampId || !newMemberId) return;
+    setBusy(true);
+    const { error } = await client.from("camp_participants").insert({
+      camp_id: selectedCampId,
+      participant_id: newMemberId,
+    });
+    setBusy(false);
+    if (error) {
+      setNotice(`Peserta tidak berjaya dimasukkan ke dalam kem: ${error.message}`);
+      return;
+    }
+    setNewMemberId("");
+    setNotice("Peserta berjaya dimasukkan ke dalam senarai kem.");
+    await loadWorkspace();
+  }
+
+  async function createTrainingSession(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || !selectedCampId) return;
+    setBusy(true);
+    const { error } = await client.from("training_sessions").insert({
+      camp_id: selectedCampId,
+      session_title: sessionForm.session_title.trim(),
+      session_date: sessionForm.session_date,
+      start_time: sessionForm.start_time || null,
+      end_time: sessionForm.end_time || null,
+      venue: sessionForm.venue.trim() || null,
+    });
+    setBusy(false);
+    if (error) {
+      setNotice(`Sesi latihan tidak berjaya disimpan: ${error.message}`);
+      return;
+    }
+    setSessionForm({ session_title: "", session_date: "", start_time: "", end_time: "", venue: "" });
+    setNotice("Sesi latihan berjaya dijadualkan.");
+    await loadWorkspace();
+  }
+
+  async function updateAttendance(participantId: string, status: AttendanceStatus) {
+    if (!client || !currentAttendanceSession) return;
+    setAttendanceValues((current) => ({ ...current, [participantId]: status }));
+    const { error } = await client.from("attendance").upsert({
+      camp_id: attendanceCampId,
+      session_id: currentAttendanceSession.id,
+      participant_id: participantId,
+      attendance_status: status,
+    }, { onConflict: "session_id,participant_id" });
+    if (error) {
+      setNotice(`Kehadiran tidak berjaya dikemas kini: ${error.message}`);
+      setAttendanceValues((current) => {
+        const next = { ...current };
+        delete next[participantId];
+        return next;
+      });
+    } else {
+      setNotice("Rekod kehadiran berjaya dikemas kini.");
+    }
+  }
+
+  if (!authReady) {
+    return <div className="loading-screen"><div className="loading-mark">KB</div><p>Memulakan sistem…</p></div>;
+  }
+
+  if (!isSupabaseConfigured || !client) {
+    return (
+      <div className="setup-screen">
+        <div className="setup-card">
+          <div className="brand-mark setup-mark">KB</div>
+          <p className="eyebrow">KEM MEMANAH BEGINNER</p>
+          <h1>Sambungan Supabase belum ditetapkan</h1>
+          <p>Masukkan URL projek dan publishable key Supabase ke dalam pemboleh ubah persekitaran sebelum menjalankan aplikasi.</p>
+          <code>VITE_SUPABASE_URL</code>
+          <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) {
+    return (
+      <div className="login-screen">
+        <div className="login-art">
+          <div className="brand brand-login"><div className="brand-mark">KB</div><div><strong>KEM MEMANAH</strong><span>BEGINNER</span></div></div>
+          <div className="login-art-copy">
+            <span>LATIHAN • DISIPLIN • PRESTASI</span>
+            <h1>Mulakan langkah<br />sebagai pemanah.</h1>
+            <p>Satu ruang untuk mengurus kem, peserta dan perkembangan latihan memanah.</p>
+          </div>
+          <div className="login-target" aria-hidden="true"><div><div><div /></div></div></div>
+          <span className="login-art-foot">SISTEM PENGURUSAN KEM MEMANAH</span>
+        </div>
+        <div className="login-panel">
+          <div className="login-form-wrap">
+            <p className="eyebrow">SELAMAT DATANG</p>
+            <h2>Log masuk</h2>
+            <p className="login-subtitle">Gunakan akaun staf yang telah didaftarkan oleh pentadbir sistem.</p>
+            <form onSubmit={handleLogin} className="form-stack">
+              <label>E-mel<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nama@organisasi.com" /></label>
+              <label>Kata laluan<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Masukkan kata laluan" /></label>
+              <button className="primary-button" type="submit" disabled={busy}>{busy ? "Sedang log masuk…" : "Log masuk ke sistem"}</button>
+            </form>
+            <button className="text-button" type="button" onClick={handleResetPassword} disabled={busy}>Lupa kata laluan?</button>
+            {notice && <div className="notice notice-error">{notice}</div>}
+            <div className="login-footnote">Akses terhad kepada pengguna yang telah dijemput oleh pentadbir.</div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
         <div className="brand">
           <div className="brand-mark">KB</div>
-          <div>
-            <strong>KEM MEMANAH</strong>
-            <span>BEGINNER</span>
-          </div>
+          <div><strong>KEM MEMANAH</strong><span>BEGINNER</span></div>
         </div>
-
         <div className="nav-label">MENU UTAMA</div>
         <nav className="navigation" aria-label="Menu utama">
-          <a className="nav-link active" href="#dashboard"><span>▦</span> Papan Pemuka</a>
-          <a className="nav-link" href="#modul"><span>◎</span> Modul Sistem</a>
-          <a className="nav-link" href="#status"><span>⚙</span> Tetapan Sistem</a>
+          <button className={page === "dashboard" ? "nav-link active" : "nav-link"} onClick={() => setPage("dashboard")}><span>▦</span> Papan Pemuka</button>
+          <button className={page === "camps" ? "nav-link active" : "nav-link"} onClick={() => setPage("camps")}><span>⌂</span> Pengurusan Kem</button>
+          <button className={page === "participants" ? "nav-link active" : "nav-link"} onClick={() => setPage("participants")}><span>◎</span> Peserta</button>
+          <button className={page === "attendance" ? "nav-link active" : "nav-link"} onClick={() => setPage("attendance")}><span>✓</span> Kehadiran</button>
         </nav>
-
-        <div className="sidebar-footer">
-          <span className="status-dot" />
-          <span>Versi pembangunan 0.1</span>
-        </div>
+        <div className="sidebar-footer"><span className="status-dot" /> Sistem dalam talian</div>
       </aside>
 
-      <section className="main-panel" id="dashboard">
+      <section className="main-panel">
         <header className="topbar">
           <div>
             <div className="eyebrow">SISTEM PENGURUSAN LATIHAN</div>
-            <h1>Papan Pemuka</h1>
+            <h1>{page === "dashboard" ? "Papan Pemuka" : page === "camps" ? "Pengurusan Kem" : page === "participants" ? "Pangkalan Data Peserta" : "Rekod Kehadiran"}</h1>
           </div>
           <div className="topbar-right">
-            <span className={isSupabaseConfigured ? "connection connected" : "connection pending"}>
-              <span className="status-dot" />
-              {isSupabaseConfigured ? "Supabase dikonfigurasi" : "Supabase belum disambungkan"}
-            </span>
-            <div className="user-avatar" aria-label="Pengguna">A</div>
+            <div className="user-email">{session.user.email}</div>
+            <button className="signout-button" type="button" onClick={handleSignOut}>Log keluar</button>
           </div>
         </header>
 
-        <section className="welcome-card">
-          <div className="welcome-copy">
-            <div className="welcome-tag">PLATFORM PENGURUSAN KEM</div>
-            <h2>Asas yang kukuh untuk<br />melahirkan pemanah baharu.</h2>
-            <p>Urus peserta, rekod latihan dan pantau perkembangan pemanah dalam satu sistem.</p>
-            <a className="primary-link" href="#modul">Lihat modul sistem <span>→</span></a>
-          </div>
-          <div className="target-art" aria-hidden="true">
-            <div className="target-ring ring-one"><div className="target-ring ring-two"><div className="target-ring ring-three"><div className="target-center" /></div></div></div>
-            <div className="arrow-line" />
-          </div>
-          <div className="welcome-index">01 / 06</div>
-        </section>
+        {notice && <div className={notice.includes("tidak berjaya") || notice.includes("Gagal") ? "notice notice-error" : "notice"}>{notice}<button type="button" aria-label="Tutup notis" onClick={() => setNotice("")}>×</button></div>}
 
-        <section className="section-heading" id="modul">
-          <div>
-            <div className="eyebrow">RUANG KERJA</div>
-            <h2>Modul utama</h2>
-          </div>
-          <span className="module-count">06 MODUL DIRANCANG</span>
-        </section>
-
-        <section className="module-grid">
-          {modules.map((module) => (
-            <article className="module-card" key={module.number}>
-              <div className="module-card-top">
-                <span className="module-number">{module.number}</span>
-                <span className="module-arrow">↗</span>
+        {page === "dashboard" && (
+          <>
+            <section className="welcome-card">
+              <div className="welcome-copy">
+                <div className="welcome-tag">PLATFORM PENGURUSAN KEM</div>
+                <h2>Asas yang kukuh untuk<br />melahirkan pemanah baharu.</h2>
+                <p>Urus peserta, rekod latihan dan pantau perkembangan pemanah dalam satu sistem.</p>
+                <button className="primary-link" onClick={() => setPage("camps")}>Urus kem <span>→</span></button>
               </div>
-              <h3>{module.title}</h3>
-              <p>{module.description}</p>
-              <div className="module-status"><span className="status-dot" />{module.status}</div>
-            </article>
-          ))}
-        </section>
+              <div className="target-art" aria-hidden="true"><div className="target-ring ring-one"><div className="target-ring ring-two"><div className="target-ring ring-three"><div className="target-center" /></div></div></div><div className="arrow-line" /></div>
+              <div className="welcome-index">01 / 06</div>
+            </section>
 
-        <section className="system-note" id="status">
-          <div className="note-icon">i</div>
-          <div>
-            <strong>Ruang kerja sedang dibangunkan</strong>
-            <p>Ini ialah rangka awal aplikasi. Fungsi log masuk, pangkalan data dan modul pengurusan akan diaktifkan secara berperingkat.</p>
+            <section className="stats-grid">
+              <article className="stat-card"><span className="stat-label">JUMLAH KEM</span><strong>{camps.length}</strong><span className="stat-caption">Semua siri kem</span></article>
+              <article className="stat-card"><span className="stat-label">JUMLAH PESERTA</span><strong>{participants.length}</strong><span className="stat-caption">Rekod peserta unik</span></article>
+              <article className="stat-card"><span className="stat-label">SESI LATIHAN</span><strong>{trainingSessions.length}</strong><span className="stat-caption">Sesi direkodkan</span></article>
+              <article className="stat-card"><span className="stat-label">PENDAFTARAN KEM</span><strong>{memberships.filter((item) => item.registration_status === "active").length}</strong><span className="stat-caption">Penyertaan aktif</span></article>
+            </section>
+
+            <section className="section-heading"><div><div className="eyebrow">RINGKASAN</div><h2>Kem terkini</h2></div><button className="subtle-button" onClick={() => setPage("camps")}>Lihat semua kem →</button></section>
+            {camps.length === 0 ? <div className="empty-state"><div className="empty-icon">⌂</div><strong>Belum ada kem didaftarkan</strong><p>Mulakan dengan menambah siri kem pertama.</p><button className="primary-button compact" onClick={() => setPage("camps")}>Tambah kem pertama</button></div> :
+              <div className="camp-list">{camps.slice(0, 4).map((camp) => <button className="camp-row" key={camp.id} onClick={() => { setSelectedCampId(camp.id); setPage("camps"); }}><span className="camp-row-icon">⌂</span><span className="camp-row-main"><strong>{camp.camp_name}</strong><small>{camp.location || "Lokasi belum ditetapkan"} · {formatDate(camp.start_date)}</small></span><span className={`camp-status status-${camp.status}`}>{statusLabels[camp.status]}</span><span className="row-arrow">→</span></button>)}</div>
+            }
+          </>
+        )}
+
+        {page === "camps" && (
+          <div className="content-grid">
+            <section className="content-column">
+              <div className="section-heading section-heading-top"><div><div className="eyebrow">PENGURUSAN PROGRAM</div><h2>Senarai kem</h2></div><span className="module-count">{camps.length} KEM</span></div>
+              {camps.length === 0 ? <div className="empty-state"><div className="empty-icon">⌂</div><strong>Belum ada kem</strong><p>Daftarkan kem pertama menggunakan borang di sebelah.</p></div> :
+                <div className="camp-cards">{camps.map((camp) => <button key={camp.id} className={selectedCampId === camp.id ? "camp-card selected" : "camp-card"} onClick={() => setSelectedCampId(camp.id)}><div className="camp-card-top"><span>{camp.camp_code || "KEM"}</span><span className={`camp-status status-${camp.status}`}>{statusLabels[camp.status]}</span></div><strong>{camp.camp_name}</strong><small>{camp.location || "Lokasi belum ditetapkan"}</small><div className="camp-card-bottom">{formatDate(camp.start_date)}{camp.end_date ? ` – ${formatDate(camp.end_date)}` : ""}<span>Butiran →</span></div></button>)}</div>
+              }
+              {selectedCamp && <section className="detail-card">
+                <div className="detail-heading"><div><div className="eyebrow">BUTIRAN KEM</div><h3>{selectedCamp.camp_name}</h3></div><span>{selectedCampMembers.length} peserta</span></div>
+                <div className="detail-meta"><span>Lokasi: {selectedCamp.location || "Belum ditetapkan"}</span><span>Tarikh: {formatDate(selectedCamp.start_date)}{selectedCamp.end_date ? ` – ${formatDate(selectedCamp.end_date)}` : ""}</span></div>
+                <div className="detail-subheading">Peserta berdaftar</div>
+                {selectedCampMembers.length === 0 ? <p className="muted-copy">Belum ada peserta dalam kem ini.</p> : <div className="mini-list">{selectedCampMembers.map((membership) => { const person = participants.find((item) => item.id === membership.participant_id); return person ? <div key={membership.id}><span className="mini-avatar">{person.full_name.charAt(0).toUpperCase()}</span><span><strong>{person.full_name}</strong><small>{person.participant_code}</small></span></div> : null; })}</div>}
+                <form className="inline-form" onSubmit={addParticipantToCamp}>
+                  <select value={newMemberId} onChange={(event) => setNewMemberId(event.target.value)} required>
+                    <option value="">Pilih peserta untuk dimasukkan</option>
+                    {availableParticipants.map((person) => <option key={person.id} value={person.id}>{person.full_name} ({person.participant_code})</option>)}
+                  </select>
+                  <button className="secondary-button" type="submit" disabled={busy || !newMemberId}>Tambah peserta</button>
+                </form>
+                <div className="detail-subheading session-subheading">Jadual sesi latihan</div>
+                {trainingSessions.filter((item) => item.camp_id === selectedCampId).length === 0 ? <p className="muted-copy">Tiada sesi latihan dijadualkan.</p> : <div className="session-list">{trainingSessions.filter((item) => item.camp_id === selectedCampId).map((item) => <div key={item.id}><span className="session-date">{formatDate(item.session_date)}</span><span><strong>{item.session_title}</strong><small>{item.start_time?.slice(0, 5) || "Masa belum ditetapkan"} · {item.venue || "Lokasi belum ditetapkan"}</small></span></div>)}</div>}
+                <form className="session-form" onSubmit={createTrainingSession}>
+                  <strong>Tambah sesi latihan</strong>
+                  <input required placeholder="Nama sesi" value={sessionForm.session_title} onChange={(event) => setSessionForm({ ...sessionForm, session_title: event.target.value })} />
+                  <div className="form-two"><label>Tarikh<input type="date" required value={sessionForm.session_date} onChange={(event) => setSessionForm({ ...sessionForm, session_date: event.target.value })} /></label><label>Tempat<input placeholder="Contoh: Padang sekolah" value={sessionForm.venue} onChange={(event) => setSessionForm({ ...sessionForm, venue: event.target.value })} /></label></div>
+                  <div className="form-two"><label>Mula<input type="time" value={sessionForm.start_time} onChange={(event) => setSessionForm({ ...sessionForm, start_time: event.target.value })} /></label><label>Tamat<input type="time" value={sessionForm.end_time} onChange={(event) => setSessionForm({ ...sessionForm, end_time: event.target.value })} /></label></div>
+                  <button className="secondary-button" disabled={busy} type="submit">Simpan sesi</button>
+                </form>
+              </section>}
+            </section>
+            <aside className="side-form-card">
+              <div className="eyebrow">PENDAFTARAN BAHARU</div><h3>Daftar kem baharu</h3><p>Masukkan maklumat asas untuk mewujudkan satu siri kem.</p>
+              <form className="form-stack" onSubmit={createCamp}>
+                <label>Nama kem<input required value={campForm.camp_name} onChange={(event) => setCampForm({ ...campForm, camp_name: event.target.value })} placeholder="Contoh: Kem Memanah Beginner Siri 1" /></label>
+                <label>Kod kem <span className="optional">(pilihan)</span><input value={campForm.camp_code} onChange={(event) => setCampForm({ ...campForm, camp_code: event.target.value })} placeholder="Contoh: KMB-01" /></label>
+                <label>Lokasi<input value={campForm.location} onChange={(event) => setCampForm({ ...campForm, location: event.target.value })} placeholder="Lokasi kem" /></label>
+                <label>Tarikh mula<input type="date" required value={campForm.start_date} onChange={(event) => setCampForm({ ...campForm, start_date: event.target.value })} /></label>
+                <label>Tarikh tamat <span className="optional">(pilihan)</span><input type="date" min={campForm.start_date || undefined} value={campForm.end_date} onChange={(event) => setCampForm({ ...campForm, end_date: event.target.value })} /></label>
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Daftar kem"}</button>
+              </form>
+            </aside>
           </div>
-        </section>
+        )}
 
-        <footer className="page-footer">
-          <span>KEM MEMANAH BEGINNER</span>
-          <span>DIBANGUNKAN UNTUK PENGURUSAN LATIHAN MEMANAH</span>
-        </footer>
+        {page === "participants" && (
+          <div className="content-grid participant-grid">
+            <section className="content-column">
+              <div className="section-heading section-heading-top"><div><div className="eyebrow">PANGKALAN DATA</div><h2>Senarai peserta</h2></div><span className="module-count">{participants.length} PESERTA</span></div>
+              <div className="search-wrap"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama, ID atau sekolah…" /></div>
+              {filteredParticipants.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><strong>Tiada rekod peserta</strong><p>Daftar peserta baharu menggunakan borang di sebelah.</p></div> :
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>JANTINA</th><th>SEKOLAH</th><th>TARIKH LAHIR</th></tr></thead><tbody>{filteredParticipants.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong></td><td>{person.gender === "lelaki" ? "Lelaki" : person.gender === "perempuan" ? "Perempuan" : "—"}</td><td>{person.school_name || "—"}</td><td>{formatDate(person.birth_date)}</td></tr>)}</tbody></table></div>
+              }
+            </section>
+            <aside className="side-form-card">
+              <div className="eyebrow">PENDAFTARAN BAHARU</div><h3>Daftar peserta</h3><p>ID peserta akan dijana secara automatik oleh sistem.</p>
+              <form className="form-stack" onSubmit={createParticipant}>
+                <label>Nama penuh<input required value={participantForm.full_name} onChange={(event) => setParticipantForm({ ...participantForm, full_name: event.target.value })} placeholder="Nama seperti dalam rekod" /></label>
+                <label>Jantina<select value={participantForm.gender} onChange={(event) => setParticipantForm({ ...participantForm, gender: event.target.value })}><option value="lelaki">Lelaki</option><option value="perempuan">Perempuan</option><option value="tidak_dinyatakan">Tidak dinyatakan</option></select></label>
+                <label>Tarikh lahir<input type="date" value={participantForm.birth_date} onChange={(event) => setParticipantForm({ ...participantForm, birth_date: event.target.value })} /></label>
+                <label>Nama sekolah<input value={participantForm.school_name} onChange={(event) => setParticipantForm({ ...participantForm, school_name: event.target.value })} placeholder="Nama sekolah" /></label>
+                <label>Tingkatan / Tahun<input value={participantForm.school_level} onChange={(event) => setParticipantForm({ ...participantForm, school_level: event.target.value })} placeholder="Contoh: Tingkatan 1" /></label>
+                <label>Nama penjaga<input value={participantForm.guardian_name} onChange={(event) => setParticipantForm({ ...participantForm, guardian_name: event.target.value })} /></label>
+                <label>No. telefon penjaga<input type="tel" value={participantForm.guardian_phone} onChange={(event) => setParticipantForm({ ...participantForm, guardian_phone: event.target.value })} /></label>
+                <label>No. telefon peserta <span className="optional">(pilihan)</span><input type="tel" value={participantForm.contact_phone} onChange={(event) => setParticipantForm({ ...participantForm, contact_phone: event.target.value })} /></label>
+                <button className="primary-button" type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Daftar peserta"}</button>
+              </form>
+            </aside>
+          </div>
+        )}
+
+        {page === "attendance" && (
+          <section className="attendance-panel">
+            <div className="section-heading section-heading-top"><div><div className="eyebrow">PENGURUSAN LATIHAN</div><h2>Rekod kehadiran peserta</h2></div></div>
+            <div className="attendance-filters">
+              <label>Pilih kem<select value={attendanceCampId} onChange={(event) => { setAttendanceCampId(event.target.value); setAttendanceSessionId(""); }}><option value="">Pilih kem</option>{camps.map((camp) => <option key={camp.id} value={camp.id}>{camp.camp_name}</option>)}</select></label>
+              <label>Pilih sesi latihan<select value={attendanceSessionId} onChange={(event) => setAttendanceSessionId(event.target.value)}><option value="">Pilih sesi</option>{sessionsForAttendance.map((item) => <option key={item.id} value={item.id}>{formatDate(item.session_date)} — {item.session_title}</option>)}</select></label>
+            </div>
+            {currentAttendanceSession ? <>
+              <div className="attendance-session-title"><div><strong>{currentAttendanceSession.session_title}</strong><span>{formatDate(currentAttendanceSession.session_date)} · {attendanceRoster.length} peserta berdaftar</span></div><span className="auto-save-label"><span className="status-dot" /> Simpan automatik</span></div>
+              {attendanceRoster.length === 0 ? <div className="empty-state"><strong>Tiada peserta berdaftar</strong><p>Masukkan peserta ke dalam kem terlebih dahulu.</p></div> :
+                <div className="table-wrap"><table className="data-table attendance-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>STATUS KEHADIRAN</th></tr></thead><tbody>{attendanceRoster.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong></td><td><select value={attendanceValues[person.id] || ""} onChange={(event) => void updateAttendance(person.id, event.target.value as AttendanceStatus)}><option value="" disabled>Pilih status</option>{Object.entries(attendanceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>)}</tbody></table></div>
+              }
+            </> : <div className="empty-state attendance-empty"><div className="empty-icon">✓</div><strong>Pilih kem dan sesi latihan</strong><p>Senarai peserta akan dipaparkan untuk rekod kehadiran.</p></div>}
+          </section>
+        )}
+
+        <footer className="page-footer"><span>KEM MEMANAH BEGINNER</span><span>FASA 1 · PENGURUSAN KEM & PESERTA</span></footer>
       </section>
     </main>
   );
