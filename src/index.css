@@ -597,3 +597,51 @@ button.program-action:hover { color: #173c30; }
 .program-readonly-admin-tag { padding:6px 9px; border-radius:30px; background:#edf4ec; color:#466b4a; font-size:9px; font-weight:800; letter-spacing:1px; white-space:nowrap; }
 .admin-program-intro { margin:-4px 0 18px; color:#7b887f; font-size:11px; line-height:1.65; }
 .table-subline { display:block; margin-top:4px; color:#849087; font-size:9px; font-weight:400; line-height:1.45; }
+
+
+/* Daily arrow count review */
+.arrow-stats-grid { margin: 0 0 18px; }
+.arrow-count-table { min-width: 1120px; }
+.arrow-count-table textarea { width: 170px; min-height: 54px; resize: vertical; padding: 8px 9px; border: 1px solid #dfe6de; border-radius: 6px; color: #34493b; font: 10px "DM Sans", sans-serif; }
+.arrow-review-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.arrow-review-actions .secondary-button { padding: 8px 10px; font-size: 9px; }
+.arrow-reject-button { padding: 8px 7px; color: #9b6259; font-size: 9px; }
+.arrow-status { display: inline-flex; padding: 5px 8px; border-radius: 30px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.arrow-status-submitted { background: #f4f0e4; color: #8d7542; }
+.arrow-status-verified { background: #e8f2e8; color: #3f7048; }
+.arrow-status-rejected { background: #f8ecea; color: #9a5a50; }
+.module-note { display: block; margin: 15px 0 0; color: #7c8b80; font-size: 10px; line-height: 1.6; }
+
+/* Participant daily arrow count */
+.participant-arrow-panel { display: grid; gap: 12px; }
+.participant-arrow-panel > h3 { margin: 0; }
+.participant-arrow-panel > p { margin: 0; color: #7b887f; font-size: 11px; line-height: 1.6; }
+.participant-arrow-panel .participant-rule-row { margin: 0; }
+.public-arrow-current { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 9px; padding: 13px 14px; border: 1px solid #e3ebe1; border-radius: 9px; background: #f8faf7; }
+.public-arrow-current > div { display: grid; gap: 5px; }
+.public-arrow-current > div > span { color: #819087; font-size: 8px; font-weight: 800; letter-spacing: 1px; }
+.public-arrow-current > div > strong { color: #284a36; font: 800 18px Manrope, sans-serif; }
+.public-arrow-current > p { flex-basis: 100%; margin: 0; color: #75847a; font-size: 10px; }
+.public-arrow-status { display: inline-flex; padding: 5px 8px; border-radius: 30px; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.public-arrow-status-submitted { background: #f5f0e4; color: #8c7440; }
+.public-arrow-status-verified { background: #e8f2e8; color: #3f7048; }
+.public-arrow-status-rejected { background: #f8ecea; color: #9a5a50; }
+.public-arrow-form { display: grid; gap: 11px; padding: 14px; border: 1px solid #e7ece5; border-radius: 9px; background: #fff; }
+.public-arrow-form label { display: grid; gap: 6px; color: #53685a; font-size: 10px; font-weight: 700; }
+.public-arrow-form label > span { color: #99a39c; font-weight: 400; }
+.public-arrow-form input { padding: 12px; font-size: 13px; }
+.public-arrow-form textarea { width: 100%; resize: vertical; min-height: 70px; padding: 10px 11px; border: 1px solid #dfe6de; border-radius: 6px; outline: none; color: #253b2f; font: 11px "DM Sans", sans-serif; }
+.public-arrow-form textarea:focus { border-color: #71947a; box-shadow: 0 0 0 3px rgba(91,133,99,.1); }
+.public-arrow-form small { color: #819087; font-size: 9px; line-height: 1.5; }
+.public-arrow-history { display: grid; gap: 8px; margin-top: 6px; }
+.public-arrow-history h4 { margin: 0 0 3px; color: #344d3b; font: 800 12px Manrope, sans-serif; }
+.public-arrow-history > p { margin: 0; color: #849087; font-size: 10px; }
+.public-arrow-history-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: 10px; padding: 10px 11px; border-bottom: 1px solid #edf1eb; color: #77857c; font-size: 9px; }
+.public-arrow-history-row strong { color: #385542; font-size: 10px; white-space: nowrap; }
+@media(max-width:700px) {
+  .arrow-management-panel { padding: 16px 12px; }
+  .arrow-management-panel .attendance-filters { grid-template-columns: 1fr; }
+  .arrow-stats-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .public-arrow-history-row { grid-template-columns: minmax(0,1fr) auto; }
+  .public-arrow-history-row small { grid-column: 1 / -1; }
+}
