@@ -151,7 +151,8 @@ function App() {
   }
 
   useEffect(() => {
-    if (!client || !session?.user.id) {
+    const userId = session?.user.id;
+    if (!client || !userId) {
       setAccessAllowed(null);
       setAccessCheckReady(false);
       setCamps([]);
@@ -167,7 +168,7 @@ function App() {
       const { data, error } = await client
         .from("profiles")
         .select("access_enabled")
-        .eq("id", session.user.id)
+        .eq("id", userId)
         .maybeSingle();
       if (!active) return;
       const allowed = !error && data?.access_enabled === true;
@@ -349,18 +350,21 @@ function App() {
 
   async function updateAttendance(participantId: string, status: AttendanceStatus) {
     if (!client || !currentAttendanceSession) return;
+    const previousStatus = attendanceValues[participantId];
     setAttendanceValues((current) => ({ ...current, [participantId]: status }));
     const { error } = await client.from("attendance").upsert({
       camp_id: attendanceCampId,
       session_id: currentAttendanceSession.id,
       participant_id: participantId,
       attendance_status: status,
+      marked_by: session?.user.id ?? null,
     }, { onConflict: "session_id,participant_id" });
     if (error) {
       setNotice(`Kehadiran tidak berjaya dikemas kini: ${error.message}`);
       setAttendanceValues((current) => {
         const next = { ...current };
-        delete next[participantId];
+        if (previousStatus) next[participantId] = previousStatus;
+        else delete next[participantId];
         return next;
       });
     } else {
