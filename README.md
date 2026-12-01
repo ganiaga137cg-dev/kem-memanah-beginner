@@ -83,7 +83,17 @@ ID peserta dijana secara automatik dalam format `KMB-YYYY-00001`.
 
 ## Pengurusan akaun
 
-Buat akaun staf melalui Supabase Authentication dan jemput pengguna yang dibenarkan sahaja. Aplikasi ini tidak menyediakan pendaftaran akaun awam. Semua staf yang telah log masuk berkongsi ruang kerja pengurusan yang sama buat masa ini.
+Buat akaun staf melalui Supabase Authentication dan jemput pengguna yang dibenarkan sahaja. Aplikasi ini tidak menyediakan borang pendaftaran awam. Setiap profil baharu bermula dengan akses ditutup (`access_enabled = false`). Selepas akaun dijemput, pentadbir perlu mengaktifkan profil melalui SQL Editor:
+
+```sql
+update public.profiles
+set access_enabled = true
+where id = (
+  select id from auth.users where email = 'alamat-emel-staf@contoh.com'
+);
+```
+
+Semua staf yang telah diaktifkan berkongsi ruang kerja pengurusan yang sama buat masa ini.
 
 ## Perancangan modul
 
