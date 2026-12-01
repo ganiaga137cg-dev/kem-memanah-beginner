@@ -59,6 +59,7 @@ export default function PublicAttendance({ token }: { token: string }) {
   const [busySession, setBusySession] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  const [activeTab, setActiveTab] = useState<"utama" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
 
   async function loadRecords() {
     if (!client) {
@@ -146,7 +147,42 @@ export default function PublicAttendance({ token }: { token: string }) {
       <p>{data.camp.location || "Lokasi kem"} · {formatDate(data.camp.start_date)}{data.camp.end_date ? " hingga " + formatDate(data.camp.end_date) : ""}</p>
       <div className="public-progress"><strong>{confirmedCount} / {sessions.length}</strong><span>pengesahan sesi direkodkan</span></div>
     </div>
-    <section className="public-sessions">
+    <nav className="participant-portal-menu" aria-label="Menu peserta">
+      {([
+        ["utama", "Papan Pemuka"], ["jadual", "Jadual Program"], ["kehadiran", "Kehadiran"],
+        ["anakpanah", "Kiraan Anak Panah"], ["profil", "Profil Peserta"],
+        ["skor", "Skor Memanah"], ["er", "Elimination Round"], ["ranking", "Ranking"],
+      ] as const).map(([key, label]) => (
+        <button key={key} type="button" className={activeTab === key ? "participant-menu-active" : ""} onClick={() => setActiveTab(key)}>{label}</button>
+      ))}
+    </nav>
+    {activeTab === "utama" && (
+      <section className="participant-dashboard-grid">
+        <article className="participant-dashboard-tile">
+          <span className="eyebrow">KEHADIRAN</span><strong>{confirmedCount} / {sessions.length}</strong>
+          <p>Sesi yang telah disahkan sepanjang kem.</p>
+          <button type="button" onClick={() => setActiveTab("kehadiran")}>Semak kehadiran →</button>
+        </article>
+        <article className="participant-dashboard-tile">
+          <span className="eyebrow">KIRAAN ANAK PANAH</span><strong>250 / hari</strong>
+          <p>Sasaran harian. Rekod mata hanya selepas disahkan jurulatih.</p>
+          <button type="button" onClick={() => setActiveTab("anakpanah")}>Buka rekod →</button>
+        </article>
+        <article className="participant-dashboard-tile">
+          <span className="eyebrow">PRESTASI</span><strong>Skor & ER</strong>
+          <p>Semak rekod skor dan keputusan perlawanan apabila modul dibuka.</p>
+          <button type="button" onClick={() => setActiveTab("skor")}>Lihat modul →</button>
+        </article>
+      </section>
+    )}
+    {activeTab === "jadual" && (
+      <section className="participant-coming-panel">
+        <span className="eyebrow">JADUAL PROGRAM</span><h3>Jadual harian kem</h3>
+        <p>Jadual program penuh akan dipaparkan di sini selepas urus setia memasukkan masa dan aktiviti setiap hari.</p>
+        <div className="participant-schedule-preview">{dates.map((date) => <div key={date}><strong>{formatDate(date)}</strong><span>{sessions.filter((item) => item.session_date === date).length} sesi latihan</span></div>)}</div>
+      </section>
+    )}
+    {activeTab === "kehadiran" && (    <section className="public-sessions">
       <div className="public-section-heading"><div><span className="eyebrow">REKOD KEHADIRAN</span><h3>Jadual sesi kem</h3></div>
         <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
       </div>
@@ -166,10 +202,34 @@ export default function PublicAttendance({ token }: { token: string }) {
             </>}
         </article>)}
       </div>)}
-    </section>
+    </section>)}
+    {activeTab === "anakpanah" && (
+      <section className="participant-coming-panel">
+        <span className="eyebrow">KIRAAN ANAK PANAH</span><h3>Sasaran 250 anak panah sehari</h3>
+        <p>Peserta akan masukkan jumlah anak panah yang ditembak setiap hari. Jurulatih menyemak dan mengesahkan rekod sebelum mata merit dikira.</p>
+        <div className="participant-rule-row"><span>Capai 250 atau lebih</span><strong>+1 mata</strong></div>
+        <div className="participant-rule-row"><span>Kurang daripada 250</span><strong>-1 mata</strong></div>
+        <span className="participant-module-note">Borang rekod harian akan diaktifkan selepas kaedah pengesahan jurulatih ditetapkan.</span>
+      </section>
+    )}
+    {activeTab === "profil" && (
+      <section className="participant-coming-panel">
+        <span className="eyebrow">PROFIL PESERTA</span><h3>{data.participant.full_name}</h3>
+        <p>Profil ini akan menyediakan ruang gambar peserta dan maklumat asas. Peserta boleh muat naik atau kemas kini gambar sendiri melalui kad QR masing-masing.</p>
+        <span className="participant-module-note">Muat naik gambar akan diaktifkan dalam fasa profil peserta.</span>
+      </section>
+    )}
+    {(["skor", "er", "ranking"] as const).includes(activeTab as "skor" | "er" | "ranking") && (
+      <section className="participant-coming-panel">
+        <span className="eyebrow">{activeTab === "skor" ? "SKOR MEMANAH" : activeTab === "er" ? "ELIMINATION ROUND" : "RANKING KESELURUHAN"}</span>
+        <h3>{activeTab === "skor" ? "Rekod skor latihan" : activeTab === "er" ? "Perlawanan dan keputusan" : "Kedudukan peserta"}</h3>
+        <p>{activeTab === "skor" ? "Skor setiap jarak, set, end dan anak panah akan direkodkan di sini." : activeTab === "er" ? "Carta perlawanan, lawan, keputusan dan pemenang akan dipaparkan di sini." : "Ranking akan menggabungkan prestasi dan mata merit berdasarkan peraturan kem."}</p>
+        <span className="participant-module-note">Modul ini akan diaktifkan selepas format pertandingan ditetapkan.</span>
+      </section>
+    )}
     {notice && <div className="public-notice public-notice-success">{notice}</div>}
     {error && <div className="public-notice public-notice-error">{error}</div>}
-    <p className="public-security-note">Pengesahan hanya dibuka pada tarikh dan waktu sesi yang ditetapkan serta apabila telefon mengesan anda berada di kawasan kem.</p>
+    <p className="public-security-note">Kehadiran hanya dibuka pada tarikh dan waktu sesi. Data yang dipaparkan adalah milik peserta yang menggunakan kad QR ini.</p>
     <footer className="public-footer">SISTEM KEM MEMANAH BEGINNER · MASA DIREKODKAN OLEH PELAYAN</footer>
   </section></main>;
 }
