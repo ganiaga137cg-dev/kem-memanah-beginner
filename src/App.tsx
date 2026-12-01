@@ -91,6 +91,7 @@ type TrainingSession = {
   start_time: string | null;
   end_time: string | null;
   status: string;
+  venue: string | null;
 };
 type AttendanceStatus = "hadir" | "tidak_hadir" | "lewat" | "bersebab";
 type QRCard = { fullName: string; participantCode: string; campName: string; image: string };
@@ -192,7 +193,7 @@ function App() {
       client.from("camps").select("*").order("start_date", { ascending: false }),
       client.from("participants").select("id,participant_code,full_name,gender,birth_date,school_name").order("full_name"),
       client.from("camp_participants").select("id,camp_id,participant_id,registration_status"),
-      client.from("training_sessions").select("id,camp_id,session_title,session_date,session_type,start_time,end_time,status").order("session_date", { ascending: false }),
+      client.from("training_sessions").select("id,camp_id,session_title,session_date,session_type,start_time,end_time,status,venue").order("session_date", { ascending: false }),
     ]);
     const firstError = campResult.error || participantResult.error || memberResult.error || sessionResult.error;
     if (firstError) {
@@ -209,8 +210,9 @@ function App() {
   }
 
   useEffect(() => {
-    const userId = session?.user.id;
-    if (!client || !userId) {
+    const currentClient = client;
+    const userId = session?.user.id ?? "";
+    if (!currentClient || !userId) {
       setAccessAllowed(null);
       setAccessCheckReady(false);
       setCamps([]);
@@ -223,7 +225,7 @@ function App() {
     setAccessAllowed(null);
     setAccessCheckReady(false);
     async function checkAccess() {
-      const { data, error } = await client
+      const { data, error } = await currentClient
         .from("profiles")
         .select("access_enabled")
         .eq("id", userId)
@@ -247,16 +249,18 @@ function App() {
   }, [client, session?.user.id]);
 
   useEffect(() => {
-    if (!client || !attendanceSessionId) {
+    const currentClient = client;
+    const currentSessionId = attendanceSessionId;
+    if (!currentClient || !currentSessionId) {
       setAttendanceValues({});
       return;
     }
     let active = true;
     async function loadAttendance() {
-      const { data, error } = await client
+      const { data, error } = await currentClient
         .from("attendance")
         .select("participant_id,attendance_status")
-        .eq("session_id", attendanceSessionId);
+        .eq("session_id", currentSessionId);
       if (!active) return;
       if (error) {
         setNotice(`Gagal memuatkan kehadiran: ${error.message}`);
