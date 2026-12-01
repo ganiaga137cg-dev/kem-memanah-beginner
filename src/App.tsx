@@ -75,6 +75,15 @@ type Participant = {
   gender: "lelaki" | "perempuan" | "tidak_dinyatakan" | null;
   birth_date: string | null;
   school_name: string | null;
+  school_level?: string | null;
+  age_years?: number | null;
+  experience_level?: string | null;
+  shooting_distances?: string[];
+  shooting_distance_note?: string | null;
+  shirt_size?: string | null;
+  previous_coach?: string | null;
+  meal_required?: boolean;
+  meal_fee_per_day?: number;
 };
 type CampParticipant = {
   id: string;
@@ -92,6 +101,17 @@ type TrainingSession = {
   end_time: string | null;
   status: string;
   venue: string | null;
+};
+type ProgramItem = {
+  id: string;
+  program_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  activity_title: string;
+  activity_details: string | null;
+  activity_category: string;
+  display_order: number;
+  is_parallel: boolean;
 };
 type AttendanceStatus = "hadir" | "tidak_hadir" | "lewat" | "bersebab";
 type QRCard = { fullName: string; participantCode: string; campName: string; image: string };
@@ -114,6 +134,20 @@ function formatDate(value?: string | null) {
   if (!value) return "Belum ditetapkan";
   return new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "short", year: "numeric" }).format(new Date(`${value}T00:00:00`));
 }
+function formatClock(value: string | null) {
+  if (!value) return "Masa belum ditetapkan";
+  const [hour, minute] = value.slice(0, 5).split(":").map(Number);
+  const date = new Date();
+  date.setHours(hour, minute, 0, 0);
+  return new Intl.DateTimeFormat("ms-MY", { hour: "numeric", minute: "2-digit", hour12: true }).format(date);
+}
+const programCategoryLabels: Record<string, string> = {
+  pendaftaran: "Pendaftaran", persediaan: "Persediaan", regangan: "Regangan",
+  memanah: "Memanah", rehat: "Rehat", kecergasan: "Kecergasan",
+  taklimat: "Taklimat", kebersihan: "Kebersihan", ibadah: "Ibadah",
+  penutup: "Penutup", aktiviti: "Aktiviti",
+};
+
 
 function App() {
   const client = supabase;
@@ -128,6 +162,7 @@ function App() {
   const [participants, setParticipants] = useState<Participant[]>([]);
   const [memberships, setMemberships] = useState<CampParticipant[]>([]);
   const [trainingSessions, setTrainingSessions] = useState<TrainingSession[]>([]);
+  const [programItems, setProgramItems] = useState<ProgramItem[]>([]);
   const [selectedCampId, setSelectedCampId] = useState("");
   const [attendanceCampId, setAttendanceCampId] = useState("");
   const [attendanceSessionId, setAttendanceSessionId] = useState("");
@@ -189,13 +224,14 @@ function App() {
 
   async function loadWorkspace() {
     if (!client) return;
-    const [campResult, participantResult, memberResult, sessionResult] = await Promise.all([
+    const [campResult, participantResult, memberResult, sessionResult, programResult] = await Promise.all([
       client.from("camps").select("*").order("start_date", { ascending: false }),
-      client.from("participants").select("id,participant_code,full_name,gender,birth_date,school_name").order("full_name"),
+      client.from("participants").select("id,participant_code,full_name,gender,birth_date,school_name,school_level,age_years,experience_level,shooting_distances,shooting_distance_note,shirt_size,previous_coach,meal_required,meal_fee_per_day").order("full_name"),
       client.from("camp_participants").select("id,camp_id,participant_id,registration_status"),
       client.from("training_sessions").select("id,camp_id,session_title,session_date,session_type,start_time,end_time,status,venue").order("session_date", { ascending: false }),
+      client.from("camp_program_items").select("id,program_date,start_time,end_time,activity_title,activity_details,activity_category,display_order,is_parallel,camp_id").order("program_date").order("display_order"),
     ]);
-    const firstError = campResult.error || participantResult.error || memberResult.error || sessionResult.error;
+    const firstError = campResult.error || participantResult.error || memberResult.error || sessionResult.error || programResult.error;
     if (firstError) {
       setNotice(`Gagal memuatkan data: ${firstError.message}`);
       return;
@@ -205,6 +241,7 @@ function App() {
     setParticipants((participantResult.data ?? []) as Participant[]);
     setMemberships((memberResult.data ?? []) as CampParticipant[]);
     setTrainingSessions((sessionResult.data ?? []) as TrainingSession[]);
+    setProgramItems((programResult.data ?? []) as ProgramItem[]);
     setSelectedCampId((current) => current || nextCamps[0]?.id || "");
     setAttendanceCampId((current) => current || nextCamps[0]?.id || "");
   }
@@ -219,6 +256,7 @@ function App() {
       setParticipants([]);
       setMemberships([]);
       setTrainingSessions([]);
+      setProgramItems([]);
       return;
     }
     let active = true;
@@ -290,7 +328,7 @@ function App() {
     .filter((person): person is Participant => Boolean(person))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const filteredParticipants = participants.filter((person) =>
-    [person.full_name, person.participant_code, person.school_name ?? ""].some((value) => value.toLowerCase().includes(search.toLowerCase())),
+    [person.full_name, person.participant_code, person.school_name ?? "", person.experience_level ?? ""].some((value) => value.toLowerCase().includes(search.toLowerCase())),
   );
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
@@ -730,7 +768,7 @@ function App() {
               <div className="section-heading section-heading-top"><div><div className="eyebrow">PANGKALAN DATA</div><h2>Senarai peserta</h2></div><span className="module-count">{participants.length} PESERTA</span></div>
               <div className="search-wrap"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama, ID atau sekolah…" /></div>
               {filteredParticipants.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><strong>Tiada rekod peserta</strong><p>Daftar peserta baharu menggunakan borang di sebelah.</p></div> :
-                <div className="table-wrap"><table className="data-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>JANTINA</th><th>SEKOLAH</th><th>TARIKH LAHIR</th></tr></thead><tbody>{filteredParticipants.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong></td><td>{person.gender === "lelaki" ? "Lelaki" : person.gender === "perempuan" ? "Perempuan" : "—"}</td><td>{person.school_name || "—"}</td><td>{formatDate(person.birth_date)}</td></tr>)}</tbody></table></div>
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>UMUR</th><th>SEKOLAH</th><th>PENGALAMAN</th><th>JARAK</th><th>BAJU</th><th>MAKAN</th></tr></thead><tbody>{filteredParticipants.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong>{person.previous_coach && <small className="table-subline">Coach: {person.previous_coach}</small>}{person.special_case && <small className="table-subline">Kes khas</small>}</td><td>{person.age_years ? person.age_years + " tahun" : "—"}</td><td>{person.school_name || "—"}<small className="table-subline">{person.school_level || ""}</small></td><td>{person.experience_level || "—"}</td><td>{person.shooting_distances?.length ? person.shooting_distances.join(", ") : person.shooting_distance_note || "—"}</td><td>{person.shirt_size || "—"}</td><td>{person.meal_required ? "Ya · RM" + Number(person.meal_fee_per_day ?? 0).toFixed(0) + "/hari" : "Bawa bekal"}</td></tr>)}</tbody></table></div>
               }
             </section>
             <aside className="side-form-card">
@@ -766,7 +804,39 @@ function App() {
           </section>
         )}
 
-        {(["program", "arrows", "scoring", "elimination", "ranking", "reports", "announcements", "settings"] as Page[]).includes(page) && (
+        {page === "program" && (
+          <section className="admin-program-readonly">
+            <div className="section-heading section-heading-top">
+              <div><div className="eyebrow">KEM REC U RVE SIRI 1</div><h2>Jadual Program 8–12 Disember 2026</h2></div>
+              <span className="program-readonly-admin-tag">BACA SAHAJA</span>
+            </div>
+            <p className="admin-program-intro">Jadual ini dipaparkan kepada peserta sebagai rujukan rasmi. Perubahan kandungan perlu diuruskan melalui urus setia dan dikemas kini di pangkalan data.</p>
+            {Array.from(new Set(programItems.filter((item) => camps.some((camp) => camp.camp_code === "KMB-REC-2026-S1" && camp.id === item.camp_id)).map((item) => item.program_date))).map((date, index) => (
+              <article className="program-day-card" key={date}>
+                <header className="program-day-header">
+                  <div className="program-day-number">{String(index + 1).padStart(2, "0")}</div>
+                  <div><span className="eyebrow">HARI {index + 1}</span><h4>{formatDate(date)}</h4></div>
+                  <span className="program-day-count">{programItems.filter((item) => item.program_date === date).length} aktiviti</span>
+                </header>
+                <div className="program-timeline">
+                  {programItems.filter((item) => item.program_date === date).map((item) => (
+                    <div className={"program-timeline-item category-" + item.activity_category} key={item.id}>
+                      <div className="program-time-column"><strong>{item.start_time ? formatClock(item.start_time) : "—"}</strong><span>{item.end_time ? formatClock(item.end_time) : item.start_time ? "hingga selesai" : "masa belum ditetapkan"}</span></div>
+                      <div className="program-timeline-marker"><span /></div>
+                      <div className="program-activity-card">
+                        <div className="program-activity-top"><span className="program-category">{programCategoryLabels[item.activity_category] ?? "Aktiviti"}</span>{item.is_parallel && <span className="program-parallel">Aktiviti serentak</span>}</div>
+                        <strong>{item.activity_title}</strong>
+                        {item.activity_details && <p>{item.activity_details}</p>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
+
+        {(["arrows", "scoring", "elimination", "ranking", "reports", "announcements", "settings"] as Page[]).includes(page) && (
           <section className="module-placeholder">
             <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "elimination" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : page === "arrows" ? "➶" : page === "program" ? "◷" : page === "announcements" ? "◉" : "⚙"}</div>
             <span className="eyebrow">MODUL DALAM PERANCANGAN</span>
