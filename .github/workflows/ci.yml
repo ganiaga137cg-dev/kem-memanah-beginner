@@ -1,0 +1,28 @@
+name: Semakan aplikasi
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: TypeScript dan Vite build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kod
+        uses: actions/checkout@v4
+      - name: Sediakan Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Pasang dependencies
+        run: npm install --no-audit --no-fund
+      - name: Semak TypeScript
+        run: npm run typecheck
+      - name: Bina aplikasi
+        run: npm run build
