@@ -18,11 +18,12 @@ type PublicProgramItem = {
   is_parallel: boolean;
 };
 type LookupResponse = {
-  participant: { full_name: string };
+  participant: { full_name: string; photo_url: string | null };
   camp: { camp_name: string; start_date: string; end_date: string | null; location: string | null };
   sessions: PublicSession[];
   program: PublicProgramItem[];
 };
+type PhotoUploadResponse = { uploaded: boolean; photo_url: string | null };
 type CheckinResponse = { already_confirmed: boolean; marked_at: string };
 
 function formatDate(value: string) {
@@ -86,6 +87,7 @@ export default function PublicAttendance({ token }: { token: string }) {
   const [data, setData] = useState<LookupResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [busySession, setBusySession] = useState("");
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<"utama" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
@@ -152,6 +154,45 @@ export default function PublicAttendance({ token }: { token: string }) {
       } else setError(geoError.message || "Lokasi telefon tidak dapat dibaca.");
     } finally {
       setBusySession("");
+    }
+  }
+
+  async function uploadParticipantPhoto(file: File) {
+    if (!client || photoBusy) return;
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      setError("Pilih gambar dalam format JPEG, PNG atau WebP.");
+      return;
+    }
+    if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+      setError("Saiz gambar mesti tidak melebihi 5 MB.");
+      return;
+    }
+
+    setPhotoBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const form = new FormData();
+      form.set("action", "upload_photo");
+      form.set("token", token);
+      form.set("photo", file);
+      const { data: result, error: requestError } = await client.functions.invoke<PhotoUploadResponse>(
+        "public-camp-attendance", { body: form },
+      );
+      if (requestError || !result?.uploaded) {
+        setError(requestError ? await readFunctionError(requestError) : "Gambar profil tidak berjaya disimpan.");
+      } else {
+        setData((current) => current ? {
+          ...current,
+          participant: { ...current.participant, photo_url: result.photo_url },
+        } : current);
+        setNotice("Gambar profil berjaya dikemas kini.");
+      }
+    } catch (uploadError) {
+      setError(uploadError instanceof Error ? uploadError.message : "Ralat semasa memuat naik gambar.");
+    } finally {
+      setPhotoBusy(false);
     }
   }
 
@@ -282,9 +323,41 @@ export default function PublicAttendance({ token }: { token: string }) {
     )}
     {activeTab === "profil" && (
       <section className="participant-coming-panel">
-        <span className="eyebrow">PROFIL PESERTA</span><h3>{data.participant.full_name}</h3>
-        <p>Profil ini akan menyediakan ruang gambar peserta dan maklumat asas. Peserta boleh muat naik atau kemas kini gambar sendiri melalui kad QR masing-masing.</p>
-        <span className="participant-module-note">Muat naik gambar akan diaktifkan dalam fasa profil peserta.</span>
+        <span className="eyebrow">PROFIL PESERTA</span>
+        <div style={{ display: "flex", alignItems: "center", gap: 18, flexWrap: "wrap", margin: "12px 0 18px" }}>
+          {data.participant.photo_url ? (
+            <img
+              src={data.participant.photo_url}
+              alt={"Gambar profil " + data.participant.full_name}
+              style={{ width: 112, height: 112, borderRadius: "50%", objectFit: "cover", border: "3px solid #dce8df" }}
+            />
+          ) : (
+            <div
+              aria-label="Belum ada gambar profil"
+              style={{ width: 112, height: 112, borderRadius: "50%", display: "grid", placeItems: "center", background: "#e9f0eb", color: "#315b43", fontSize: 38, fontWeight: 700 }}
+            >
+              {data.participant.full_name.charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div style={{ minWidth: 0, flex: "1 1 220px" }}>
+            <h3 style={{ margin: "0 0 6px" }}>{data.participant.full_name}</h3>
+            <p style={{ margin: 0 }}>Gambar profil ini hanya boleh dikemas kini melalui kad QR peserta berdaftar.</p>
+          </div>
+        </div>
+        <label style={{ display: "grid", gap: 8, maxWidth: 420, fontWeight: 600 }}>
+          {photoBusy ? "Sedang memuat naik gambar…" : "Pilih gambar profil"}
+          <input
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            disabled={photoBusy}
+            onChange={(event) => {
+              const selected = event.currentTarget.files?.[0];
+              if (selected) void uploadParticipantPhoto(selected);
+              event.currentTarget.value = "";
+            }}
+          />
+        </label>
+        <span className="participant-module-note">Format JPEG, PNG atau WebP · Maksimum 5 MB. Gambar disimpan dalam storan peribadi dan pautan paparannya mempunyai tempoh sah terhad.</span>
       </section>
     )}
     {(["skor", "er", "ranking"] as const).includes(activeTab as "skor" | "er" | "ranking") && (
