@@ -317,6 +317,8 @@ function App() {
   }, [client, attendanceSessionId]);
 
   const selectedCamp = camps.find((camp) => camp.id === selectedCampId);
+  const recurveCamp = camps.find((camp) => camp.camp_code === "KMB-REC-2026-S1");
+  const recurveProgramItems = programItems.filter((item) => item.camp_id === recurveCamp?.id);
   const selectedCampMembers = memberships.filter((item) => item.camp_id === selectedCampId && item.registration_status === "active");
   const availableParticipants = participants.filter((participant) => !selectedCampMembers.some((member) => member.participant_id === participant.id));
   const sessionsForAttendance = useMemo(
@@ -809,19 +811,19 @@ function App() {
         {page === "program" && (
           <section className="admin-program-readonly">
             <div className="section-heading section-heading-top">
-              <div><div className="eyebrow">PROGRAM KEM · TEAM REC U RVE KEDAH</div><h2>Jadual Program 8–12 Disember 2026</h2></div>
+              <div><div className="eyebrow">PROGRAM KEM · TEAM RECURVE KEDAH</div><h2>Jadual Program 8–12 Disember 2026</h2></div>
               <span className="program-readonly-admin-tag">BACA SAHAJA</span>
             </div>
             <p className="admin-program-intro">Jadual ini dipaparkan kepada peserta sebagai rujukan rasmi. Perubahan kandungan perlu diuruskan melalui urus setia dan dikemas kini di pangkalan data.</p>
-            {Array.from(new Set(programItems.filter((item) => camps.some((camp) => camp.camp_code === "KMB-REC-2026-S1" && camp.id === item.camp_id)).map((item) => item.program_date))).map((date, index) => (
+            {Array.from(new Set(recurveProgramItems.map((item) => item.program_date))).map((date, index) => (
               <article className="program-day-card" key={date}>
                 <header className="program-day-header">
                   <div className="program-day-number">{String(index + 1).padStart(2, "0")}</div>
                   <div><span className="eyebrow">HARI {index + 1}</span><h4>{formatDate(date)}</h4></div>
-                  <span className="program-day-count">{programItems.filter((item) => item.program_date === date).length} aktiviti</span>
+                  <span className="program-day-count">{recurveProgramItems.filter((item) => item.program_date === date).length} aktiviti</span>
                 </header>
                 <div className="program-timeline">
-                  {programItems.filter((item) => item.program_date === date).map((item) => (
+                  {recurveProgramItems.filter((item) => item.program_date === date).map((item) => (
                     <div className={"program-timeline-item category-" + item.activity_category} key={item.id}>
                       <div className="program-time-column"><strong>{item.start_time ? formatClock(item.start_time) : "—"}</strong><span>{item.end_time ? formatClock(item.end_time) : item.start_time ? "tamat belum ditetapkan" : "masa belum ditetapkan"}</span></div>
                       <div className="program-timeline-marker"><span /></div>
