@@ -17,13 +17,27 @@ type PublicProgramItem = {
   display_order: number;
   is_parallel: boolean;
 };
+type ArrowCountRecord = {
+  id: string;
+  record_date: string;
+  total_arrows: number;
+  status: "submitted" | "verified" | "rejected";
+  participant_note: string | null;
+  coach_note: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
+};
 type LookupResponse = {
   participant: { full_name: string; photo_url: string | null };
   camp: { camp_name: string; start_date: string; end_date: string | null; location: string | null };
   sessions: PublicSession[];
   program: PublicProgramItem[];
+  arrow_counts: ArrowCountRecord[];
+  merit_points: number;
+  arrow_rule: { daily_arrow_target: number; arrows_target_points: number; arrows_below_points: number };
 };
 type PhotoUploadResponse = { uploaded: boolean; photo_url: string | null };
+type ArrowSubmitResponse = { submitted: boolean; record: ArrowCountRecord };
 type CheckinResponse = { already_confirmed: boolean; marked_at: string };
 
 function formatDate(value: string) {
@@ -88,6 +102,9 @@ export default function PublicAttendance({ token }: { token: string }) {
   const [loading, setLoading] = useState(true);
   const [busySession, setBusySession] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [arrowBusy, setArrowBusy] = useState(false);
+  const [arrowValue, setArrowValue] = useState("");
+  const [arrowNote, setArrowNote] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<"utama" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
@@ -105,6 +122,12 @@ export default function PublicAttendance({ token }: { token: string }) {
       setError(requestError ? await readFunctionError(requestError) : "Rekod peserta tidak dapat dimuatkan.");
     } else {
       setData(result);
+      const today = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+      }).format(new Date());
+      const todayRecord = result.arrow_counts?.find((item) => item.record_date === today);
+      setArrowValue(todayRecord ? String(todayRecord.total_arrows) : "");
+      setArrowNote(todayRecord?.participant_note ?? "");
       setError("");
       if (result.sessions.some((item) => item.checkin_window_open && !item.attendance_confirmed)) {
         setActiveTab("kehadiran");
@@ -157,6 +180,48 @@ export default function PublicAttendance({ token }: { token: string }) {
     }
   }
 
+  async function submitArrowCount() {
+    if (!client || arrowBusy) return;
+    const normalized = arrowValue.trim();
+    if (!/^(0|[1-9]\\d{0,3}|5000)$/.test(normalized)) {
+      setError("Masukkan jumlah anak panah bulat antara 0 hingga 5,000.");
+      return;
+    }
+    const totalArrows = Number(normalized);
+    if (!Number.isInteger(totalArrows) || totalArrows < 0 || totalArrows > 5000) {
+      setError("Jumlah anak panah mesti antara 0 hingga 5,000.");
+      return;
+    }
+    if (arrowNote.trim().length > 500) {
+      setError("Catatan tidak boleh melebihi 500 aksara.");
+      return;
+    }
+
+    setArrowBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const { data: result, error: requestError } = await client.functions.invoke<ArrowSubmitResponse>(
+        "public-camp-attendance",
+        { body: { action: "arrow_submit", token, total_arrows: totalArrows, participant_note: arrowNote.trim() } },
+      );
+      if (requestError || !result?.record) {
+        setError(requestError ? await readFunctionError(requestError) : "Kiraan anak panah tidak berjaya dihantar.");
+      } else {
+        setData((current) => {
+          if (!current) return current;
+          const remaining = current.arrow_counts.filter((item) => item.record_date !== result.record.record_date);
+          return { ...current, arrow_counts: [...remaining, result.record].sort((a, b) => a.record_date.localeCompare(b.record_date)) };
+        });
+        setNotice("Kiraan anak panah berjaya dihantar. Menunggu pengesahan jurulatih.");
+      }
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Ralat semasa menghantar kiraan anak panah.");
+    } finally {
+      setArrowBusy(false);
+    }
+  }
+
   async function uploadParticipantPhoto(file: File) {
     if (!client || photoBusy) return;
     const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
@@ -201,6 +266,17 @@ export default function PublicAttendance({ token }: { token: string }) {
   const program = data?.program ?? [];
   const programDates = Array.from(new Set(program.map((item) => item.program_date)));
   const confirmedCount = sessions.filter((item) => item.attendance_confirmed).length;
+  const todayArrowDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
+  const todayArrowRecord = data?.arrow_counts?.find((item) => item.record_date === todayArrowDate);
+  const arrowDayOpen = Boolean(data && todayArrowDate >= data.camp.start_date &&
+    todayArrowDate <= (data.camp.end_date ?? data.camp.start_date));
+  const arrowStatusLabels: Record<ArrowCountRecord["status"], string> = {
+    submitted: "Menunggu pengesahan",
+    verified: "Disahkan jurulatih",
+    rejected: "Perlu pembetulan",
+  };
 
   if (loading) return <main className="public-attendance-shell"><div className="public-loading"><div className="brand-mark">KB</div><p>Menyemak kad QR peserta…</p></div></main>;
 
@@ -313,12 +389,60 @@ export default function PublicAttendance({ token }: { token: string }) {
       </div>)}
     </section>)}
     {activeTab === "anakpanah" && (
-      <section className="participant-coming-panel">
-        <span className="eyebrow">KIRAAN ANAK PANAH</span><h3>Sasaran 250 anak panah sehari</h3>
-        <p>Peserta akan masukkan jumlah anak panah yang ditembak setiap hari. Jurulatih menyemak dan mengesahkan rekod sebelum mata merit dikira.</p>
-        <div className="participant-rule-row"><span>Capai 250 atau lebih</span><strong>+1 mata</strong></div>
-        <div className="participant-rule-row"><span>Kurang daripada 250</span><strong>-1 mata</strong></div>
-        <span className="participant-module-note">Borang rekod harian akan diaktifkan selepas kaedah pengesahan jurulatih ditetapkan.</span>
+      <section className="participant-coming-panel participant-arrow-panel">
+        <span className="eyebrow">KIRAAN ANAK PANAH HARIAN</span>
+        <h3>Rekod tembakan hari ini</h3>
+        <div className="participant-rule-row">
+          <span>Sasaran harian</span><strong>{data.arrow_rule.daily_arrow_target} anak panah</strong>
+        </div>
+        <div className="participant-rule-row">
+          <span>Jumlah mata merit terkumpul</span><strong>{data.merit_points > 0 ? "+" : ""}{data.merit_points} mata</strong>
+        </div>
+        {todayArrowRecord ? (
+          <div className="public-arrow-current">
+            <div><span>REKOD {formatDate(todayArrowRecord.record_date)}</span><strong>{todayArrowRecord.total_arrows} anak panah</strong></div>
+            <span className={"public-arrow-status public-arrow-status-" + todayArrowRecord.status}>{arrowStatusLabels[todayArrowRecord.status]}</span>
+            {todayArrowRecord.coach_note && <p>Catatan jurulatih: {todayArrowRecord.coach_note}</p>}
+          </div>
+        ) : (
+          <p>Belum ada kiraan dihantar untuk hari ini.</p>
+        )}
+        {arrowDayOpen && todayArrowRecord?.status !== "verified" ? (
+          <div className="public-arrow-form">
+            <label>Jumlah anak panah ditembak
+              <input
+                type="number" min="0" max="5000" step="1" inputMode="numeric"
+                value={arrowValue} onChange={(event) => setArrowValue(event.target.value)}
+                placeholder="Contoh: 250" disabled={arrowBusy}
+              />
+            </label>
+            <label>Catatan peserta <span>(pilihan)</span>
+              <textarea
+                maxLength={500} rows={3} value={arrowNote}
+                onChange={(event) => setArrowNote(event.target.value)}
+                placeholder="Contoh: Berhenti awal kerana hujan" disabled={arrowBusy}
+              />
+            </label>
+            <button className="public-checkin-button" type="button" disabled={arrowBusy || arrowValue.trim() === ""} onClick={() => void submitArrowCount()}>
+              {arrowBusy ? "Menghantar rekod…" : todayArrowRecord ? "Kemas kini kiraan" : "Hantar kiraan anak panah"}
+            </button>
+            <small>Rekod hanya akan dikira sebagai mata merit selepas disahkan jurulatih.</small>
+          </div>
+        ) : !arrowDayOpen ? (
+          <span className="participant-module-note">Borang akan dibuka pada tarikh kem berlangsung.</span>
+        ) : (
+          <span className="participant-module-note">Rekod hari ini telah dikunci selepas pengesahan jurulatih.</span>
+        )}
+        <div className="public-arrow-history">
+          <h4>Rekod sepanjang kem</h4>
+          {data.arrow_counts.length === 0 ? <p>Belum ada rekod dihantar.</p> : data.arrow_counts.map((item) => (
+            <div className="public-arrow-history-row" key={item.id}>
+              <span>{formatDate(item.record_date)}</span>
+              <strong>{item.total_arrows} anak panah</strong>
+              <small className={"public-arrow-status public-arrow-status-" + item.status}>{arrowStatusLabels[item.status]}</small>
+            </div>
+          ))}
+        </div>
       </section>
     )}
     {activeTab === "profil" && (
