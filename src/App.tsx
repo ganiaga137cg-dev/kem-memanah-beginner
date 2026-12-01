@@ -16,7 +16,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
   ] },
   { label: "PENGURUSAN LATIHAN", items: [
     { page: "attendance", label: "Kehadiran", icon: "✓", available: true },
-    { page: "arrows", label: "Kiraan Anak Panah", icon: "➶", available: false },
+    { page: "arrows", label: "Kiraan Anak Panah", icon: "➶", available: true },
     { page: "scoring", label: "Skor Memanah", icon: "⊙", available: false },
     { page: "elimination", label: "Elimination Round", icon: "⚔", available: false },
   ] },
@@ -116,6 +116,18 @@ type ProgramItem = {
   is_parallel: boolean;
 };
 type AttendanceStatus = "hadir" | "tidak_hadir" | "lewat" | "bersebab";
+type ArrowCountRecord = {
+  id: string;
+  camp_id: string;
+  participant_id: string;
+  record_date: string;
+  total_arrows: number;
+  status: "submitted" | "verified" | "rejected";
+  participant_note: string | null;
+  coach_note: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
+};
 type QRCard = { fullName: string; participantCode: string; campName: string; image: string };
 
 const statusLabels: Record<Camp["status"], string> = {
@@ -169,6 +181,13 @@ function App() {
   const [attendanceCampId, setAttendanceCampId] = useState("");
   const [attendanceSessionId, setAttendanceSessionId] = useState("");
   const [attendanceValues, setAttendanceValues] = useState<Record<string, AttendanceStatus>>({});
+  const [arrowRecordDate, setArrowRecordDate] = useState(() => new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date()));
+  const [arrowRecords, setArrowRecords] = useState<ArrowCountRecord[]>([]);
+  const [arrowCoachNotes, setArrowCoachNotes] = useState<Record<string, string>>({});
+  const [arrowLoading, setArrowLoading] = useState(false);
+  const [arrowReviewBusyId, setArrowReviewBusyId] = useState("");
   const [search, setSearch] = useState("");
 
   const [email, setEmail] = useState("");
@@ -316,6 +335,33 @@ function App() {
     return () => { active = false; };
   }, [client, attendanceSessionId]);
 
+  useEffect(() => {
+    if (page !== "arrows" || !client || !selectedCampId || !arrowRecordDate) return;
+    let active = true;
+    setArrowLoading(true);
+    async function loadArrowRecords() {
+      const { data, error } = await client!
+        .from("participant_daily_arrow_counts")
+        .select("id,camp_id,participant_id,record_date,total_arrows,status,participant_note,coach_note,submitted_at,reviewed_at")
+        .eq("camp_id", selectedCampId)
+        .eq("record_date", arrowRecordDate)
+        .order("submitted_at", { ascending: true });
+      if (!active) return;
+      if (error) {
+        setNotice(`Gagal memuatkan kiraan anak panah: ${error.message}`);
+        setArrowRecords([]);
+        setArrowLoading(false);
+        return;
+      }
+      const rows = (data ?? []) as ArrowCountRecord[];
+      setArrowRecords(rows);
+      setArrowCoachNotes(Object.fromEntries(rows.map((item) => [item.id, item.coach_note ?? ""])));
+      setArrowLoading(false);
+    }
+    void loadArrowRecords();
+    return () => { active = false; };
+  }, [page, client, selectedCampId, arrowRecordDate]);
+
   const selectedCamp = camps.find((camp) => camp.id === selectedCampId);
   const recurveCamp = camps.find((camp) => camp.camp_code === "KMB-REC-2026-S1");
   const recurveProgramItems = programItems.filter((item) => item.camp_id === recurveCamp?.id);
@@ -334,6 +380,17 @@ function App() {
   const filteredParticipants = participants.filter((person) =>
     [person.full_name, person.participant_code, person.school_name ?? "", person.experience_level ?? ""].some((value) => value.toLowerCase().includes(search.toLowerCase())),
   );
+  const arrowRoster = memberships
+    .filter((item) => item.camp_id === selectedCampId && item.registration_status === "active")
+    .map((item) => participants.find((person) => person.id === item.participant_id))
+    .filter((person): person is Participant => Boolean(person))
+    .sort((a, b) => a.full_name.localeCompare(b.full_name));
+  const arrowRecordsByParticipant = new Map(arrowRecords.map((item) => [item.participant_id, item]));
+  const arrowVerifiedCount = arrowRecords.filter((item) => item.status === "verified").length;
+  const arrowPendingCount = arrowRecords.filter((item) => item.status === "submitted").length;
+  const arrowRejectedCount = arrowRecords.filter((item) => item.status === "rejected").length;
+  const arrowDayInCamp = Boolean(selectedCamp && arrowRecordDate >= selectedCamp.start_date &&
+    arrowRecordDate <= (selectedCamp.end_date ?? selectedCamp.start_date));
 
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -509,6 +566,37 @@ function App() {
     } else {
       setNotice("Rekod kehadiran berjaya dikemas kini.");
     }
+  }
+
+  async function reviewArrowCount(record: ArrowCountRecord, status: "verified" | "rejected") {
+    if (!client || !session?.user.id || arrowReviewBusyId) return;
+    setArrowReviewBusyId(record.id);
+    const coachNote = (arrowCoachNotes[record.id] ?? "").trim();
+    const { data, error } = await client.from("participant_daily_arrow_counts")
+      .update({
+        status,
+        coach_note: coachNote || null,
+        reviewed_by: session.user.id,
+        reviewed_at: new Date().toISOString(),
+      })
+      .eq("id", record.id)
+      .neq("status", "verified")
+      .select("id,status,coach_note,reviewed_at")
+      .maybeSingle();
+    setArrowReviewBusyId("");
+    if (error || !data) {
+      setNotice(error ? `Rekod tidak berjaya dikemas kini: ${error.message}` : "Rekod ini telah disahkan atau berubah. Muat semula senarai.");
+      return;
+    }
+    setArrowRecords((current) => current.map((item) => item.id === record.id ? {
+      ...item,
+      status: data.status as ArrowCountRecord["status"],
+      coach_note: data.coach_note,
+      reviewed_at: data.reviewed_at,
+    } : item));
+    setNotice(status === "verified"
+      ? "Kiraan disahkan. Mata merit telah dikira secara automatik."
+      : "Kiraan ditolak. Peserta boleh menghantar semula rekod yang dibetulkan.");
   }
 
   if (!authReady) {
@@ -808,6 +896,74 @@ function App() {
           </section>
         )}
 
+        {page === "arrows" && (
+          <section className="attendance-panel arrow-management-panel">
+            <div className="section-heading section-heading-top">
+              <div><div className="eyebrow">PENGURUSAN LATIHAN</div><h2>Semakan kiraan anak panah</h2></div>
+              <span className="module-count">SASARAN 250 / HARI</span>
+            </div>
+            <p className="muted-copy">Peserta menghantar jumlah tembakan melalui kad QR. Jurulatih mengesahkan rekod sebelum mata merit diberikan.</p>
+            <div className="attendance-filters">
+              <label>Pilih kem
+                <select value={selectedCampId} onChange={(event) => setSelectedCampId(event.target.value)}>
+                  <option value="">Pilih kem</option>
+                  {camps.map((camp) => <option key={camp.id} value={camp.id}>{camp.camp_name}</option>)}
+                </select>
+              </label>
+              <label>Tarikh rekod
+                <input type="date" value={arrowRecordDate} onChange={(event) => setArrowRecordDate(event.target.value)} />
+              </label>
+            </div>
+            {selectedCamp && <div className="stats-grid arrow-stats-grid">
+              <article className="stat-card"><span className="stat-label">PESERTA BERDAFTAR</span><strong>{arrowRoster.length}</strong><span className="stat-caption">Penyertaan aktif</span></article>
+              <article className="stat-card"><span className="stat-label">MENUNGGU SEMAKAN</span><strong>{arrowPendingCount}</strong><span className="stat-caption">Belum disahkan</span></article>
+              <article className="stat-card"><span className="stat-label">DISAHKAN</span><strong>{arrowVerifiedCount}</strong><span className="stat-caption">Layak dikira merit</span></article>
+              <article className="stat-card"><span className="stat-label">PERLU PEMBETULAN</span><strong>{arrowRejectedCount}</strong><span className="stat-caption">Boleh dihantar semula</span></article>
+            </div>}
+            {!selectedCamp ? (
+              <div className="empty-state"><strong>Pilih kem terlebih dahulu</strong><p>Pilih kem untuk melihat senarai peserta dan rekod kiraan anak panah.</p></div>
+            ) : !arrowDayInCamp ? (
+              <div className="empty-state"><strong>Tarikh di luar tempoh kem</strong><p>Tarikh yang dipilih bukan dalam tempoh {formatDate(selectedCamp.start_date)}{selectedCamp.end_date ? " hingga " + formatDate(selectedCamp.end_date) : ""}.</p></div>
+            ) : arrowLoading ? (
+              <div className="empty-state"><strong>Memuatkan rekod…</strong><p>Sistem sedang mendapatkan kiraan peserta bagi tarikh ini.</p></div>
+            ) : arrowRoster.length === 0 ? (
+              <div className="empty-state"><strong>Tiada peserta berdaftar</strong><p>Tiada peserta aktif dalam kem ini.</p></div>
+            ) : (
+              <div className="table-wrap">
+                <table className="data-table arrow-count-table">
+                  <thead><tr><th>ID PESERTA</th><th>NAMA PESERTA</th><th>JUMLAH</th><th>CATATAN PESERTA</th><th>STATUS</th><th>CATATAN JURULATIH</th><th>TINDAKAN</th></tr></thead>
+                  <tbody>{arrowRoster.map((person) => {
+                    const record = arrowRecordsByParticipant.get(person.id);
+                    return <tr key={person.id}>
+                      <td><span className="participant-code">{person.participant_code}</span></td>
+                      <td><strong>{person.full_name}</strong></td>
+                      <td>{record ? <strong>{record.total_arrows}</strong> : "—"}</td>
+                      <td>{record?.participant_note || "—"}</td>
+                      <td>{record ? <span className={"arrow-status arrow-status-" + record.status}>{record.status === "submitted" ? "Menunggu" : record.status === "verified" ? "Disahkan" : "Ditolak"}</span> : <span className="muted-copy">Belum hantar</span>}</td>
+                      <td>
+                        {record ? <textarea
+                          rows={2} maxLength={500}
+                          value={arrowCoachNotes[record.id] ?? ""}
+                          onChange={(event) => setArrowCoachNotes((current) => ({ ...current, [record.id]: event.target.value }))}
+                          placeholder="Catatan jurulatih"
+                          disabled={record.status === "verified" || arrowReviewBusyId === record.id}
+                        /> : "—"}
+                      </td>
+                      <td>
+                        {record && record.status !== "verified" ? <div className="arrow-review-actions">
+                          <button type="button" className="secondary-button" disabled={arrowReviewBusyId === record.id} onClick={() => void reviewArrowCount(record, "verified")}>Sahkan</button>
+                          <button type="button" className="subtle-button arrow-reject-button" disabled={arrowReviewBusyId === record.id} onClick={() => void reviewArrowCount(record, "rejected")}>Tolak</button>
+                        </div> : record?.status === "verified" ? <span className="auto-save-label"><span className="status-dot" /> Selesai</span> : "—"}
+                      </td>
+                    </tr>;
+                  })}</tbody>
+                </table>
+              </div>
+            )}
+            <p className="module-note">Mata merit dikira hanya selepas status ditukar kepada Disahkan. Capai sasaran mendapat +1 mata; kurang daripada sasaran mendapat −1 mata.</p>
+          </section>
+        )}
+
         {page === "program" && (
           <section className="admin-program-readonly">
             <div className="section-heading section-heading-top">
@@ -840,7 +996,7 @@ function App() {
           </section>
         )}
 
-        {(["arrows", "scoring", "elimination", "ranking", "reports", "announcements", "settings"] as Page[]).includes(page) && (
+        {(["scoring", "elimination", "ranking", "reports", "announcements", "settings"] as Page[]).includes(page) && (
           <section className="module-placeholder">
             <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "elimination" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : page === "arrows" ? "➶" : page === "program" ? "◷" : page === "announcements" ? "◉" : "⚙"}</div>
             <span className="eyebrow">MODUL DALAM PERANCANGAN</span>
