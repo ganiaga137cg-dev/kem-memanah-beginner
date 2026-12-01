@@ -592,3 +592,8 @@ button.program-action:hover { color: #173c30; }
   .program-activity-card { padding:9px; }
   .program-activity-card>strong { font-size:10px; }
 }
+
+.admin-program-readonly { display:grid; gap:0; }
+.program-readonly-admin-tag { padding:6px 9px; border-radius:30px; background:#edf4ec; color:#466b4a; font-size:9px; font-weight:800; letter-spacing:1px; white-space:nowrap; }
+.admin-program-intro { margin:-4px 0 18px; color:#7b887f; font-size:11px; line-height:1.65; }
+.table-subline { display:block; margin-top:4px; color:#849087; font-size:9px; font-weight:400; line-height:1.45; }
