@@ -225,7 +225,7 @@ function App() {
     setAccessAllowed(null);
     setAccessCheckReady(false);
     async function checkAccess() {
-      const { data, error } = await currentClient
+      const { data, error } = await currentClient!
         .from("profiles")
         .select("access_enabled")
         .eq("id", userId)
@@ -257,7 +257,7 @@ function App() {
     }
     let active = true;
     async function loadAttendance() {
-      const { data, error } = await currentClient
+      const { data, error } = await currentClient!
         .from("attendance")
         .select("participant_id,attendance_status")
         .eq("session_id", currentSessionId);
