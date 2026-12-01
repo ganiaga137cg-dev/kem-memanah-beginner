@@ -6,10 +6,22 @@ type PublicSession = {
   attendance_confirmed: boolean; marked_at: string | null;
   checkin_window_open: boolean; checkin_window_reason: string;
 };
+type PublicProgramItem = {
+  id: string;
+  program_date: string;
+  start_time: string | null;
+  end_time: string | null;
+  activity_title: string;
+  activity_details: string | null;
+  activity_category: string;
+  display_order: number;
+  is_parallel: boolean;
+};
 type LookupResponse = {
   participant: { full_name: string };
   camp: { camp_name: string; start_date: string; end_date: string | null; location: string | null };
   sessions: PublicSession[];
+  program: PublicProgramItem[];
 };
 type CheckinResponse = { already_confirmed: boolean; marked_at: string };
 
@@ -25,6 +37,23 @@ function formatTime(value: string | null) {
   date.setHours(hour, minute, 0, 0);
   return new Intl.DateTimeFormat("ms-MY", { hour: "numeric", minute: "2-digit", hour12: true }).format(date);
 }
+function formatTimeRange(start: string | null, end: string | null) {
+  if (!start) return "Masa belum ditetapkan";
+  return end ? formatTime(start) + " – " + formatTime(end) : formatTime(start) + " – Selesai";
+}
+const categoryLabels: Record<string, string> = {
+  pendaftaran: "Pendaftaran",
+  persediaan: "Persediaan",
+  regangan: "Regangan",
+  memanah: "Memanah",
+  rehat: "Rehat",
+  kecergasan: "Kecergasan",
+  taklimat: "Taklimat",
+  kebersihan: "Kebersihan",
+  ibadah: "Ibadah",
+  penutup: "Penutup",
+  aktiviti: "Aktiviti",
+};
 function formatServerTimestamp(value: string) {
   return new Intl.DateTimeFormat("ms-MY", {
     timeZone: "Asia/Kuala_Lumpur", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true,
@@ -128,6 +157,8 @@ export default function PublicAttendance({ token }: { token: string }) {
 
   const sessions = data?.sessions ?? [];
   const dates = Array.from(new Set(sessions.map((item) => item.session_date)));
+  const program = data?.program ?? [];
+  const programDates = Array.from(new Set(program.map((item) => item.program_date)));
   const confirmedCount = sessions.filter((item) => item.attendance_confirmed).length;
 
   if (loading) return <main className="public-attendance-shell"><div className="public-loading"><div className="brand-mark">KB</div><p>Menyemak kad QR peserta…</p></div></main>;
@@ -180,10 +211,43 @@ export default function PublicAttendance({ token }: { token: string }) {
       </section>
     )}
     {activeTab === "jadual" && (
-      <section className="participant-coming-panel">
-        <span className="eyebrow">JADUAL PROGRAM</span><h3>Jadual harian kem</h3>
-        <p>Jadual program penuh akan dipaparkan di sini selepas urus setia memasukkan masa dan aktiviti setiap hari.</p>
-        <div className="participant-schedule-preview">{dates.map((date) => <div key={date}><strong>{formatDate(date)}</strong><span>{sessions.filter((item) => item.session_date === date).length} sesi latihan</span></div>)}</div>
+      <section className="program-readonly">
+        <div className="program-readonly-hero">
+          <span className="eyebrow">JADUAL RASMI KEM</span>
+          <h3>Program latihan 5 hari</h3>
+          <p>8–12 Disember 2026 · Team Recurve Kedah</p>
+          <span className="program-readonly-tag">Paparan sahaja · Tidak boleh diedit oleh peserta</span>
+        </div>
+        {programDates.map((date, index) => (
+          <article className="program-day-card" key={date}>
+            <header className="program-day-header">
+              <div className="program-day-number">{String(index + 1).padStart(2, "0")}</div>
+              <div><span className="eyebrow">HARI {index + 1}</span><h4>{formatDate(date)}</h4></div>
+              <span className="program-day-count">{program.filter((item) => item.program_date === date).length} aktiviti</span>
+            </header>
+            <div className="program-timeline">
+              {program.filter((item) => item.program_date === date).map((item) => (
+                <div className={"program-timeline-item category-" + item.activity_category} key={item.id}>
+                  <div className="program-time-column">
+                    <strong>{item.start_time ? formatTime(item.start_time) : "—"}</strong>
+                    <span>{item.end_time ? formatTime(item.end_time) : item.start_time ? "hingga selesai" : "masa belum ditetapkan"}</span>
+                  </div>
+                  <div className="program-timeline-marker"><span /></div>
+                  <div className="program-activity-card">
+                    <div className="program-activity-top">
+                      <span className="program-category">{categoryLabels[item.activity_category] ?? "Aktiviti"}</span>
+                      {item.is_parallel && <span className="program-parallel">Aktiviti serentak</span>}
+                    </div>
+                    <strong>{item.activity_title}</strong>
+                    {item.activity_details && <p>{item.activity_details}</p>}
+                    {item.start_time && <small>{formatTimeRange(item.start_time, item.end_time)}</small>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </article>
+        ))}
+        <p className="program-readonly-footnote">Jadual ini ialah rujukan rasmi peserta. Sebarang perubahan akan dimaklumkan oleh urus setia atau jurulatih.</p>
       </section>
     )}
     {activeTab === "kehadiran" && (    <section className="public-sessions">
