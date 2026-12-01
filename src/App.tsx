@@ -1,3 +1,4 @@
+import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
@@ -202,7 +203,7 @@ function App() {
     [person.full_name, person.participant_code, person.school_name ?? ""].some((value) => value.toLowerCase().includes(search.toLowerCase())),
   );
 
-  async function handleLogin(event: React.FormEvent<HTMLFormElement>) {
+  async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client) return;
     setBusy(true);
@@ -229,7 +230,7 @@ function App() {
     setPage("dashboard");
   }
 
-  async function createCamp(event: React.FormEvent<HTMLFormElement>) {
+  async function createCamp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client) return;
     setBusy(true);
@@ -251,7 +252,7 @@ function App() {
     await loadWorkspace();
   }
 
-  async function createParticipant(event: React.FormEvent<HTMLFormElement>) {
+  async function createParticipant(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client) return;
     setBusy(true);
@@ -279,7 +280,7 @@ function App() {
     await loadWorkspace();
   }
 
-  async function addParticipantToCamp(event: React.FormEvent<HTMLFormElement>) {
+  async function addParticipantToCamp(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client || !selectedCampId || !newMemberId) return;
     setBusy(true);
@@ -297,7 +298,7 @@ function App() {
     await loadWorkspace();
   }
 
-  async function createTrainingSession(event: React.FormEvent<HTMLFormElement>) {
+  async function createTrainingSession(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client || !selectedCampId) return;
     setBusy(true);
