@@ -62,6 +62,8 @@ function App() {
   const client = supabase;
   const [authReady, setAuthReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
+  const [accessAllowed, setAccessAllowed] = useState<boolean | null>(null);
+  const [accessCheckReady, setAccessCheckReady] = useState(false);
   const [page, setPage] = useState<Page>("dashboard");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
@@ -149,16 +151,41 @@ function App() {
   }
 
   useEffect(() => {
-    if (session?.user.id) void loadWorkspace();
-    else {
+    if (!client || !session?.user.id) {
+      setAccessAllowed(null);
+      setAccessCheckReady(false);
       setCamps([]);
       setParticipants([]);
       setMemberships([]);
       setTrainingSessions([]);
+      return;
     }
-    // Load once after an authenticated session becomes available.
+    let active = true;
+    setAccessAllowed(null);
+    setAccessCheckReady(false);
+    async function checkAccess() {
+      const { data, error } = await client
+        .from("profiles")
+        .select("access_enabled")
+        .eq("id", session.user.id)
+        .maybeSingle();
+      if (!active) return;
+      const allowed = !error && data?.access_enabled === true;
+      setAccessAllowed(allowed);
+      setAccessCheckReady(true);
+      if (error) {
+        setNotice(`Semakan akses gagal: ${error.message}`);
+      } else if (allowed) {
+        await loadWorkspace();
+      } else {
+        setNotice("Akaun anda telah dikenal pasti, tetapi akses sistem belum diaktifkan oleh pentadbir.");
+      }
+    }
+    void checkAccess();
+    return () => { active = false; };
+    // loadWorkspace reads the current Supabase session and refreshes the shared workspace.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [session?.user.id]);
+  }, [client, session?.user.id]);
 
   useEffect(() => {
     if (!client || !attendanceSessionId) {
@@ -355,6 +382,24 @@ function App() {
           <p>Masukkan URL projek dan publishable key Supabase ke dalam pemboleh ubah persekitaran sebelum menjalankan aplikasi.</p>
           <code>VITE_SUPABASE_URL</code>
           <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>
+        </div>
+      </div>
+    );
+  }
+
+  if (session && (!accessCheckReady || accessAllowed === null)) {
+    return <div className="loading-screen"><div className="loading-mark">KB</div><p>Menyemak akses akaun…</p></div>;
+  }
+
+  if (session && accessAllowed === false) {
+    return (
+      <div className="setup-screen">
+        <div className="setup-card access-card">
+          <div className="brand-mark setup-mark">KB</div>
+          <p className="eyebrow">KEM MEMANAH BEGINNER</p>
+          <h1>Akses belum diaktifkan</h1>
+          <p>Akaun <strong>{session.user.email}</strong> telah berjaya log masuk, tetapi belum diberi kebenaran untuk melihat data kem. Minta pentadbir mengaktifkan akses akaun ini di Supabase.</p>
+          <button className="primary-button" type="button" onClick={handleSignOut}>Log keluar</button>
         </div>
       </div>
     );
