@@ -195,7 +195,9 @@ for each row execute function public.handle_new_auth_user();
 revoke all on table
   public.profiles, public.camps, public.participants, public.camp_participants,
   public.training_sessions, public.attendance
-from anon;
+from anon, authenticated;
+
+revoke all on sequence public.participant_code_seq from anon, authenticated;
 
 grant select on public.profiles to authenticated;
 grant update (display_name) on public.profiles to authenticated;
