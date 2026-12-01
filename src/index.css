@@ -244,3 +244,5 @@ input::placeholder { color: #a8b1aa; }
   .welcome-card h2 { font-size: 24px; }
   .section-heading h2 { font-size: 18px; }
 }
+
+.access-card .primary-button { margin-top: 14px; }
