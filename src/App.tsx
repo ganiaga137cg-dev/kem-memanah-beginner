@@ -809,7 +809,7 @@ function App() {
         {page === "program" && (
           <section className="admin-program-readonly">
             <div className="section-heading section-heading-top">
-              <div><div className="eyebrow">KEM REC U RVE SIRI 1</div><h2>Jadual Program 8–12 Disember 2026</h2></div>
+              <div><div className="eyebrow">PROGRAM KEM · TEAM REC U RVE KEDAH</div><h2>Jadual Program 8–12 Disember 2026</h2></div>
               <span className="program-readonly-admin-tag">BACA SAHAJA</span>
             </div>
             <p className="admin-program-intro">Jadual ini dipaparkan kepada peserta sebagai rujukan rasmi. Perubahan kandungan perlu diuruskan melalui urus setia dan dikemas kini di pangkalan data.</p>
