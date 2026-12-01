@@ -66,6 +66,11 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 
 Gunakan **publishable key** sahaja dalam aplikasi browser. Jangan masukkan `service_role` atau secret key dalam kod frontend atau GitHub.
 
+## Program pada halaman hadapan
+
+- Kem Recurve Siri 1: 8–12 Disember 2026 (rekod program disimpan dalam pangkalan data).
+- Kem Recurve Siri 2: Akan datang (paparan placeholder sementara tarikh belum ditetapkan).
+
 ## Database — Fasa 1
 
 Jadual berikut telah diwujudkan dalam Supabase:
