@@ -77,6 +77,7 @@ type Participant = {
   school_name: string | null;
   school_level?: string | null;
   age_years?: number | null;
+  special_case?: boolean;
   experience_level?: string | null;
   shooting_distances?: string[];
   shooting_distance_note?: string | null;
@@ -104,6 +105,7 @@ type TrainingSession = {
 };
 type ProgramItem = {
   id: string;
+  camp_id: string;
   program_date: string;
   start_time: string | null;
   end_time: string | null;
@@ -226,7 +228,7 @@ function App() {
     if (!client) return;
     const [campResult, participantResult, memberResult, sessionResult, programResult] = await Promise.all([
       client.from("camps").select("*").order("start_date", { ascending: false }),
-      client.from("participants").select("id,participant_code,full_name,gender,birth_date,school_name,school_level,age_years,experience_level,shooting_distances,shooting_distance_note,shirt_size,previous_coach,meal_required,meal_fee_per_day").order("full_name"),
+      client.from("participants").select("id,participant_code,full_name,gender,birth_date,school_name,school_level,age_years,special_case,experience_level,shooting_distances,shooting_distance_note,shirt_size,previous_coach,meal_required,meal_fee_per_day").order("full_name"),
       client.from("camp_participants").select("id,camp_id,participant_id,registration_status"),
       client.from("training_sessions").select("id,camp_id,session_title,session_date,session_type,start_time,end_time,status,venue").order("session_date", { ascending: false }),
       client.from("camp_program_items").select("id,program_date,start_time,end_time,activity_title,activity_details,activity_category,display_order,is_parallel,camp_id").order("program_date").order("display_order"),
