@@ -1,124 +1,252 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
-function secretKey() {
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+function getSecretKey(): string {
   const legacy = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (legacy) return legacy;
   const keys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
   const key = keys.default ?? Object.values(keys)[0];
-  if (typeof key !== "string" || !key) throw new Error("Missing server secret.");
+  if (typeof key !== "string" || !key) throw new Error("Supabase secret key is not configured.");
   return key;
 }
-const db = createClient(Deno.env.get("SUPABASE_URL")!, secretKey(), { auth: { autoRefreshToken: false, persistSession: false } });
-function json(body: unknown, status = 200) { return new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } }); }
-async function digest(value: string) {
-  const result = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(result), (byte) => byte.toString(16).padStart(2, "0")).join("");
+const admin = createClient(Deno.env.get("SUPABASE_URL")!, getSecretKey(), {
+  auth: { autoRefreshToken: false, persistSession: false },
+});
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
 }
-function localClock(zone: string) {
-  const values = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {
-    timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
-  }).formatToParts(new Date()).map((part) => [part.type, part.value]));
-  return { date: values.year + "-" + values.month + "-" + values.day, minute: Number(values.hour) * 60 + Number(values.minute) };
+async function hashToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-function timeMinutes(value: string | null) {
+function getLocalClock(timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).formatToParts(new Date());
+  const values = Object.fromEntries(parts.map((part) => [part.type, part.value]));
+  return {
+    date: values.year + "-" + values.month + "-" + values.day,
+    minutes: Number(values.hour) * 60 + Number(values.minute),
+  };
+}
+function parseTime(value: string | null): number | null {
   if (!value) return null;
-  const parts = /^(\d{2}):(\d{2})/.exec(value);
-  return parts ? Number(parts[1]) * 60 + Number(parts[2]) : null;
+  const match = /^(\d{2}):(\d{2})/.exec(value);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
-function windowFor(session: { session_date: string; start_time: string | null }, config: any) {
-  const now = localClock(config.timezone);
-  const start = timeMinutes(session.start_time);
+function distanceMetres(lat1: number, lon1: number, lat2: number, lon2: number): number {
+  const radians = (degrees: number) => degrees * Math.PI / 180;
+  const earthRadius = 6371000;
+  const dLat = radians(lat2 - lat1), dLon = radians(lon2 - lon1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(radians(lat1)) * Math.cos(radians(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * earthRadius * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+function sessionWindow(session: { session_date: string; start_time: string | null }, config: {
+  timezone: string; window_before_minutes: number; window_after_minutes: number;
+}) {
+  const local = getLocalClock(config.timezone);
+  const start = parseTime(session.start_time);
   if (start === null) return { open: false, reason: "Masa sesi belum ditetapkan oleh urus setia." };
-  if (now.date !== session.session_date) return { open: false, reason: "Kehadiran hanya boleh disahkan pada tarikh sesi." };
-  if (now.minute < start - config.window_before_minutes) return { open: false, reason: "Pengesahan kehadiran belum dibuka." };
-  if (now.minute > start + config.window_after_minutes) return { open: false, reason: "Tempoh pengesahan sesi ini telah tamat." };
-  return { open: true, reason: "Sesi dibuka untuk pengesahan kehadiran." };
+  if (local.date !== session.session_date) return { open: false, reason: "Kehadiran hanya boleh disahkan pada tarikh sesi." };
+  if (local.minutes < start - config.window_before_minutes) return { open: false, reason: "Pengesahan kehadiran belum dibuka." };
+  if (local.minutes > start + config.window_after_minutes) return { open: false, reason: "Tempoh pengesahan sesi ini telah tamat." };
+  return { open: true, reason: "Sesi ini dibuka untuk pengesahan kehadiran." };
 }
-function metres(lat1: number, lon1: number, lat2: number, lon2: number) {
-  const rad = (v: number) => v * Math.PI / 180, r = 6371000;
-  const dLat = rad(lat2 - lat1), dLon = rad(lon2 - lon1);
-  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * r * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-async function identityFor(token: string) {
-  const { data: record } = await db.from("participant_qr_tokens").select("camp_id,participant_id")
-    .eq("token_hash", await digest(token)).is("revoked_at", null).maybeSingle();
-  if (!record) return { error: "QR tidak sah atau telah dibatalkan.", status: 404 };
-  const [link, person, camp, config] = await Promise.all([
-    db.from("camp_participants").select("registration_status").eq("camp_id", record.camp_id).eq("participant_id", record.participant_id).maybeSingle(),
-    db.from("participants").select("full_name").eq("id", record.participant_id).maybeSingle(),
-    db.from("camps").select("camp_name,start_date,end_date,location").eq("id", record.camp_id).maybeSingle(),
-    db.from("camp_checkin_config").select("center_lat,center_lng,radius_m,max_accuracy_m,window_before_minutes,window_after_minutes,timezone").eq("camp_id", record.camp_id).maybeSingle(),
-  ]);
-  if (link.data?.registration_status !== "active" || !person.data || !camp.data) return { error: "Pendaftaran peserta tidak aktif.", status: 403 };
-  if (!config.data) return { error: "Tetapan lokasi kem belum tersedia.", status: 503 };
-  return { record, person: person.data, camp: camp.data, config: config.data };
-}
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  if (req.method !== "POST") return json({ error: "Kaedah tidak disokong." }, 405);
-  try {
-    const body = await req.json().catch(() => null);
-    const token = typeof body?.token === "string" ? body.token.trim() : "";
-    if (token.length < 32 || token.length > 128) return json({ error: "QR tidak sah." }, 400);
-    if (body?.action !== "lookup" && body?.action !== "checkin") return json({ error: "Tindakan tidak disokong." }, 400);
-    const identity = await identityFor(token);
-    if ("error" in identity) return json({ error: identity.error }, identity.status);
-    const { record, person, camp, config } = identity;
+async function getParticipantByToken(token: string) {
+  const tokenHash = await hashToken(token);
+  const { data: savedToken, error: tokenError } = await admin.from("participant_qr_tokens")
+    .select("camp_id,participant_id").eq("token_hash", tokenHash).is("revoked_at", null).maybeSingle();
+  if (tokenError || !savedToken) return { error: "QR tidak sah atau telah dibatalkan.", status: 404 as const };
 
-    if (body.action === "lookup") {
-      const [sessions, marks] = await Promise.all([
-        db.from("training_sessions").select("id,session_title,session_date,start_time,status").eq("camp_id", record.camp_id)
-          .order("session_date", { ascending: true }).order("start_time", { ascending: true }),
-        db.from("attendance").select("session_id,marked_at").eq("camp_id", record.camp_id).eq("participant_id", record.participant_id),
+  const [membershipResult, participantResult, campResult, configResult] = await Promise.all([
+    admin.from("camp_participants").select("registration_status")
+      .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id).maybeSingle(),
+    admin.from("participants").select("full_name")
+      .eq("id", savedToken.participant_id).maybeSingle(),
+    admin.from("camps").select("camp_name,start_date,end_date,status,location")
+      .eq("id", savedToken.camp_id).maybeSingle(),
+    admin.from("camp_checkin_config").select("center_lat,center_lng,radius_m,max_accuracy_m,window_before_minutes,window_after_minutes,timezone")
+      .eq("camp_id", savedToken.camp_id).maybeSingle(),
+  ]);
+  if (membershipResult.data?.registration_status !== "active" || !participantResult.data || !campResult.data) {
+    return { error: "Pendaftaran peserta untuk kem ini tidak aktif.", status: 403 as const };
+  }
+  if (!configResult.data) return { error: "Tetapan lokasi kem belum disediakan. Sila hubungi urus setia.", status: 503 as const };
+  return { savedToken, participant: participantResult.data, camp: campResult.data, config: configResult.data };
+}
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Kaedah permintaan tidak disokong." }, 405);
+  try {
+    const isMultipart = req.headers.get("content-type")?.toLowerCase().includes("multipart/form-data") ?? false;
+    const form = isMultipart ? await req.formData() : null;
+    const body = form ? null : await req.json().catch(() => null);
+    const tokenValue = form ? form.get("token") : body?.token;
+    const token = typeof tokenValue === "string" ? tokenValue.trim() : "";
+    const action = form ? form.get("action") : body?.action;
+    if (!token || token.length < 32 || token.length > 128) {
+      return json({ error: "QR tidak sah. Sila imbas kad QR peserta yang betul." }, 400);
+    }
+    if (action !== "lookup" && action !== "checkin" && action !== "upload_photo") {
+      return json({ error: "Tindakan tidak disokong." }, 400);
+    }
+    const identity = await getParticipantByToken(token);
+    if ("error" in identity) return json({ error: identity.error }, identity.status);
+    const { savedToken, participant, camp, config } = identity;
+
+    if (action === "lookup") {
+      const [sessionsResult, attendanceResult, programResult, participantPhotoResult] = await Promise.all([
+        admin.from("training_sessions").select("id,session_title,session_date,start_time,status")
+          .eq("camp_id", savedToken.camp_id).order("session_date", { ascending: true }).order("start_time", { ascending: true }),
+        admin.from("attendance").select("session_id,marked_at")
+          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id),
+        admin.from("camp_program_items").select("id,program_date,start_time,end_time,activity_title,activity_details,activity_category,display_order,is_parallel")
+          .eq("camp_id", savedToken.camp_id).order("program_date", { ascending: true }).order("display_order", { ascending: true }),
+        admin.from("participants").select("photo_path").eq("id", savedToken.participant_id).maybeSingle(),
       ]);
-      if (sessions.error || marks.error) return json({ error: "Jadual atau kehadiran gagal dimuatkan." }, 500);
-      const byId = new Map((marks.data ?? []).map((row) => [row.session_id, row.marked_at]));
+      if (sessionsResult.error || attendanceResult.error || programResult.error || participantPhotoResult.error) {
+        return json({ error: "Jadual atau rekod kehadiran gagal dimuatkan." }, 500);
+      }
+      let photoUrl: string | null = null;
+      const photoPath = participantPhotoResult.data?.photo_path;
+      if (photoPath) {
+        const { data: signedPhoto } = await admin.storage.from("participant-photos").createSignedUrl(photoPath, 3600);
+        photoUrl = signedPhoto?.signedUrl ?? null;
+      }
+      const attendanceBySession = new Map((attendanceResult.data ?? []).map((row) => [row.session_id, row.marked_at]));
+      const sessions = (sessionsResult.data ?? []).map((item) => {
+        const window = sessionWindow(item, config);
+        return {
+          id: item.id, session_title: item.session_title, session_date: item.session_date,
+          start_time: item.start_time, attendance_confirmed: attendanceBySession.has(item.id),
+          marked_at: attendanceBySession.get(item.id) ?? null,
+          checkin_window_open: item.status !== "cancelled" && window.open,
+          checkin_window_reason: item.status === "cancelled" ? "Sesi ini dibatalkan." : window.reason,
+        };
+      });
       return json({
-        participant: { full_name: person.full_name },
+        participant: { full_name: participant.full_name, photo_url: photoUrl },
         camp: { camp_name: camp.camp_name, start_date: camp.start_date, end_date: camp.end_date, location: camp.location },
-        sessions: (sessions.data ?? []).map((session) => {
-          const window = windowFor(session, config);
-          return {
-            id: session.id, session_title: session.session_title, session_date: session.session_date,
-            start_time: session.start_time, attendance_confirmed: byId.has(session.id),
-            marked_at: byId.get(session.id) ?? null,
-            checkin_window_open: session.status !== "cancelled" && window.open,
-            checkin_window_reason: session.status === "cancelled" ? "Sesi dibatalkan." : window.reason,
-          };
-        }),
+        sessions,
+        program: programResult.data ?? [],
       });
     }
 
-    const id = typeof body.session_id === "string" ? body.session_id : "";
-    const lat = Number(body.latitude), lng = Number(body.longitude), accuracy = Number(body.accuracy_m);
-    if (!id || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 ||
-      lng < -180 || lng > 180 || !Number.isFinite(accuracy) || accuracy <= 0) return json({ error: "Maklumat lokasi atau sesi tidak lengkap." }, 400);
-    if (accuracy > config.max_accuracy_m) return json({ error: "GPS kurang tepat (±" + Math.round(accuracy) + " m). Cuba semula di kawasan terbuka." }, 422);
-    const { data: session } = await db.from("training_sessions").select("id,session_date,start_time,status")
-      .eq("id", id).eq("camp_id", record.camp_id).maybeSingle();
-    if (!session || session.status === "cancelled") return json({ error: "Sesi tidak sah atau dibatalkan." }, 404);
-    const window = windowFor(session, config);
+
+    if (action === "upload_photo") {
+      const photo = form?.get("photo");
+      if (!(photo instanceof File)) {
+        return json({ error: "Pilih satu gambar profil terlebih dahulu." }, 400);
+      }
+      const allowedTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+      if (!allowedTypes.has(photo.type)) {
+        return json({ error: "Format gambar mesti JPEG, PNG atau WebP." }, 415);
+      }
+      if (photo.size <= 0 || photo.size > 5 * 1024 * 1024) {
+        return json({ error: "Saiz gambar mesti tidak melebihi 5 MB." }, 413);
+      }
+
+      const bytes = new Uint8Array(await photo.arrayBuffer());
+      const isJpeg = bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff;
+      const isPng = bytes.length >= 8 && bytes.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10";
+      const isWebp = bytes.length >= 12 &&
+        new TextDecoder().decode(bytes.slice(0, 4)) === "RIFF" &&
+        new TextDecoder().decode(bytes.slice(8, 12)) === "WEBP";
+      if ((photo.type === "image/jpeg" && !isJpeg) ||
+          (photo.type === "image/png" && !isPng) ||
+          (photo.type === "image/webp" && !isWebp)) {
+        return json({ error: "Fail yang dipilih bukan imej yang sah untuk format tersebut." }, 415);
+      }
+
+      const extension = photo.type === "image/jpeg" ? "jpg" : photo.type === "image/png" ? "png" : "webp";
+      const nextPath = savedToken.participant_id + "/" + crypto.randomUUID() + "." + extension;
+      const { error: uploadError } = await admin.storage.from("participant-photos").upload(nextPath, bytes, {
+        contentType: photo.type,
+        cacheControl: "3600",
+        upsert: false,
+      });
+      if (uploadError) {
+        console.error("Participant photo upload failed:", uploadError.message);
+        return json({ error: "Gambar tidak berjaya dimuat naik. Sila cuba semula." }, 500);
+      }
+
+      const { data: previousPhoto, error: updateError } = await admin.from("participants")
+        .select("photo_path").eq("id", savedToken.participant_id).maybeSingle();
+      if (!updateError) {
+        const { error: savePathError } = await admin.from("participants")
+          .update({ photo_path: nextPath }).eq("id", savedToken.participant_id);
+        if (savePathError) {
+          await admin.storage.from("participant-photos").remove([nextPath]);
+          console.error("Participant photo path update failed:", savePathError.message);
+          return json({ error: "Gambar dimuat naik tetapi profil tidak dapat dikemas kini." }, 500);
+        }
+      } else {
+        await admin.storage.from("participant-photos").remove([nextPath]);
+        console.error("Participant photo lookup failed:", updateError.message);
+        return json({ error: "Profil peserta tidak dapat dikemas kini." }, 500);
+      }
+
+      const oldPath = previousPhoto?.photo_path;
+      if (oldPath && oldPath !== nextPath) {
+        const { error: removeError } = await admin.storage.from("participant-photos").remove([oldPath]);
+        if (removeError) console.error("Old participant photo cleanup failed:", removeError.message);
+      }
+      const { data: signedPhoto, error: signedError } = await admin.storage
+        .from("participant-photos").createSignedUrl(nextPath, 3600);
+      if (signedError) {
+        console.error("Participant photo signed URL failed:", signedError.message);
+      }
+      return json({ uploaded: true, photo_url: signedPhoto?.signedUrl ?? null });
+    }
+
+    const sessionId = typeof body?.session_id === "string" ? body.session_id : "";
+    const latitude = Number(body?.latitude), longitude = Number(body?.longitude), accuracy = Number(body?.accuracy_m);
+    if (!sessionId || !Number.isFinite(latitude) || !Number.isFinite(longitude) ||
+      latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180 ||
+      !Number.isFinite(accuracy) || accuracy <= 0) {
+      return json({ error: "Maklumat sesi atau lokasi telefon tidak lengkap." }, 400);
+    }
+    if (accuracy > config.max_accuracy_m) {
+      return json({ error: "Bacaan GPS kurang tepat (±" + Math.round(accuracy) + " m). Hidupkan lokasi tepat dan cuba semula." }, 422);
+    }
+    const { data: targetSession, error: targetError } = await admin.from("training_sessions")
+      .select("id,session_date,start_time,status").eq("id", sessionId).eq("camp_id", savedToken.camp_id).maybeSingle();
+    if (targetError || !targetSession || targetSession.status === "cancelled") {
+      return json({ error: "Sesi tidak sah atau telah dibatalkan." }, 404);
+    }
+    const window = sessionWindow(targetSession, config);
     if (!window.open) return json({ error: window.reason }, 409);
-    const distance = metres(lat, lng, config.center_lat, config.center_lng);
-    if (distance > config.radius_m) return json({ error: "Anda berada di luar kawasan pengesahan SMK Megat Dewa (" + Math.round(distance) + " m)." }, 403);
-    const { data: oldMark } = await db.from("attendance").select("marked_at")
-      .eq("session_id", id).eq("participant_id", record.participant_id).maybeSingle();
-    if (oldMark) return json({ already_confirmed: true, marked_at: oldMark.marked_at });
-    const { data: saved, error: saveError } = await db.from("attendance").insert({
-      camp_id: record.camp_id, session_id: id, participant_id: record.participant_id,
+    const distance = distanceMetres(latitude, longitude, config.center_lat, config.center_lng);
+    if (distance > config.radius_m) {
+      return json({ error: "Anda berada di luar kawasan pengesahan SMK Megat Dewa (anggaran jarak " + Math.round(distance) + " m)." }, 403);
+    }
+    const { data: existing } = await admin.from("attendance").select("marked_at")
+      .eq("session_id", sessionId).eq("participant_id", savedToken.participant_id).maybeSingle();
+    if (existing) return json({ already_confirmed: true, marked_at: existing.marked_at });
+
+    const { data: inserted, error: insertError } = await admin.from("attendance").insert({
+      camp_id: savedToken.camp_id, session_id: sessionId, participant_id: savedToken.participant_id,
       attendance_status: "hadir", marked_by: null,
     }).select("marked_at").single();
-    if (saveError) {
-      if (saveError.code === "23505") {
-        const { data: duplicate } = await db.from("attendance").select("marked_at").eq("session_id", id).eq("participant_id", record.participant_id).maybeSingle();
+    if (insertError) {
+      if (insertError.code === "23505") {
+        const { data: duplicate } = await admin.from("attendance").select("marked_at")
+          .eq("session_id", sessionId).eq("participant_id", savedToken.participant_id).maybeSingle();
         if (duplicate) return json({ already_confirmed: true, marked_at: duplicate.marked_at });
       }
-      console.error(saveError.message);
-      return json({ error: "Kehadiran tidak berjaya direkodkan." }, 500);
+      console.error("Attendance insert failed:", insertError.message);
+      return json({ error: "Kehadiran tidak berjaya direkodkan. Sila cuba semula." }, 500);
     }
-    return json({ already_confirmed: false, marked_at: saved.marked_at });
+    return json({ already_confirmed: false, marked_at: inserted.marked_at });
   } catch (error) {
-    console.error(error); return json({ error: "Ralat pelayan semasa memproses kehadiran." }, 500);
+    console.error("public-camp-attendance error:", error);
+    return json({ error: "Ralat pelayan semasa memproses kehadiran." }, 500);
   }
 });
