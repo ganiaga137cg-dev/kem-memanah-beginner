@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
     if (!token || token.length < 32 || token.length > 128) {
       return json({ error: "QR tidak sah. Sila imbas kad QR peserta yang betul." }, 400);
     }
-    if (action !== "lookup" && action !== "checkin" && action !== "upload_photo") {
+    if (action !== "lookup" && action !== "checkin" && action !== "upload_photo" && action !== "arrow_submit") {
       return json({ error: "Tindakan tidak disokong." }, 400);
     }
     const identity = await getParticipantByToken(token);
@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
     const { savedToken, participant, camp, config } = identity;
 
     if (action === "lookup") {
-      const [sessionsResult, attendanceResult, programResult, participantPhotoResult] = await Promise.all([
+      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult] = await Promise.all([
         admin.from("training_sessions").select("id,session_title,session_date,start_time,status")
           .eq("camp_id", savedToken.camp_id).order("session_date", { ascending: true }).order("start_time", { ascending: true }),
         admin.from("attendance").select("session_id,marked_at")
@@ -110,9 +110,18 @@ Deno.serve(async (req: Request) => {
         admin.from("camp_program_items").select("id,program_date,start_time,end_time,activity_title,activity_details,activity_category,display_order,is_parallel")
           .eq("camp_id", savedToken.camp_id).order("program_date", { ascending: true }).order("display_order", { ascending: true }),
         admin.from("participants").select("photo_path").eq("id", savedToken.participant_id).maybeSingle(),
+        admin.from("participant_daily_arrow_counts")
+          .select("id,record_date,total_arrows,status,participant_note,coach_note,submitted_at,reviewed_at")
+          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id)
+          .order("record_date", { ascending: true }),
+        admin.from("participant_merit_ledger").select("points")
+          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id),
+        admin.from("camp_merit_rules").select("daily_arrow_target,arrows_target_points,arrows_below_points")
+          .eq("camp_id", savedToken.camp_id).maybeSingle(),
       ]);
-      if (sessionsResult.error || attendanceResult.error || programResult.error || participantPhotoResult.error) {
-        return json({ error: "Jadual atau rekod kehadiran gagal dimuatkan." }, 500);
+      if (sessionsResult.error || attendanceResult.error || programResult.error || participantPhotoResult.error ||
+          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error) {
+        return json({ error: "Maklumat peserta, jadual atau rekod latihan gagal dimuatkan." }, 500);
       }
       let photoUrl: string | null = null;
       const photoPath = participantPhotoResult.data?.photo_path;
@@ -136,6 +145,13 @@ Deno.serve(async (req: Request) => {
         camp: { camp_name: camp.camp_name, start_date: camp.start_date, end_date: camp.end_date, location: camp.location },
         sessions,
         program: programResult.data ?? [],
+        arrow_counts: arrowCountsResult.data ?? [],
+        merit_points: (meritLedgerResult.data ?? []).reduce((sum, item) => sum + Number(item.points ?? 0), 0),
+        arrow_rule: {
+          daily_arrow_target: meritRulesResult.data?.daily_arrow_target ?? 250,
+          arrows_target_points: meritRulesResult.data?.arrows_target_points ?? 1,
+          arrows_below_points: meritRulesResult.data?.arrows_below_points ?? -1,
+        },
       });
     }
 
@@ -204,6 +220,96 @@ Deno.serve(async (req: Request) => {
         console.error("Participant photo signed URL failed:", signedError.message);
       }
       return json({ uploaded: true, photo_url: signedPhoto?.signedUrl ?? null });
+    }
+
+
+    if (action === "arrow_submit") {
+      const totalArrows = body?.total_arrows;
+      const participantNote = typeof body?.participant_note === "string" ? body.participant_note.trim() : "";
+      if (!Number.isInteger(totalArrows) || totalArrows < 0 || totalArrows > 5000) {
+        return json({ error: "Masukkan jumlah anak panah antara 0 hingga 5,000." }, 400);
+      }
+      if (participantNote.length > 500) {
+        return json({ error: "Catatan peserta tidak boleh melebihi 500 aksara." }, 400);
+      }
+
+      const localDate = getLocalClock(config.timezone).date;
+      const campEndDate = camp.end_date ?? camp.start_date;
+      if (localDate < camp.start_date || localDate > campEndDate) {
+        return json({ error: "Rekod hanya boleh dihantar pada tarikh berlangsungnya kem." }, 409);
+      }
+
+      const selectColumns = "id,record_date,total_arrows,status,participant_note,coach_note,submitted_at,reviewed_at";
+      const { data: existingArrow, error: existingArrowError } = await admin
+        .from("participant_daily_arrow_counts").select("id,status")
+        .eq("camp_id", savedToken.camp_id)
+        .eq("participant_id", savedToken.participant_id)
+        .eq("record_date", localDate).maybeSingle();
+      if (existingArrowError) {
+        console.error("Arrow count lookup failed:", existingArrowError.message);
+        return json({ error: "Rekod anak panah tidak dapat disemak." }, 500);
+      }
+      if (existingArrow?.status === "verified") {
+        return json({ error: "Rekod hari ini telah disahkan jurulatih dan tidak boleh diubah." }, 409);
+      }
+
+      const arrowValues = {
+        total_arrows: totalArrows,
+        participant_note: participantNote || null,
+        status: "submitted",
+        coach_note: null,
+        reviewed_by: null,
+        reviewed_at: null,
+        submitted_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      let savedArrow: Record<string, unknown> | null = null;
+      if (existingArrow?.id) {
+        const { data: updatedArrow, error: updateArrowError } = await admin
+          .from("participant_daily_arrow_counts").update(arrowValues)
+          .eq("id", existingArrow.id).in("status", ["submitted", "rejected"])
+          .select(selectColumns).maybeSingle();
+        if (updateArrowError) {
+          console.error("Arrow count update failed:", updateArrowError.message);
+          return json({ error: "Rekod anak panah tidak berjaya dikemas kini." }, 500);
+        }
+        if (!updatedArrow) {
+          return json({ error: "Rekod telah disahkan atau sedang disemak. Muat semula paparan." }, 409);
+        }
+        savedArrow = updatedArrow;
+      } else {
+        const { data: insertedArrow, error: insertArrowError } = await admin
+          .from("participant_daily_arrow_counts")
+          .insert({
+            camp_id: savedToken.camp_id,
+            participant_id: savedToken.participant_id,
+            record_date: localDate,
+            ...arrowValues,
+          })
+          .select(selectColumns).maybeSingle();
+        if (insertArrowError?.code === "23505") {
+          const { data: racedArrow } = await admin.from("participant_daily_arrow_counts")
+            .select("id,status").eq("camp_id", savedToken.camp_id)
+            .eq("participant_id", savedToken.participant_id).eq("record_date", localDate).maybeSingle();
+          if (!racedArrow || racedArrow.status === "verified") {
+            return json({ error: "Rekod telah disahkan atau sedang dihantar. Muat semula paparan." }, 409);
+          }
+          const { data: retriedArrow, error: retryError } = await admin
+            .from("participant_daily_arrow_counts").update(arrowValues)
+            .eq("id", racedArrow.id).in("status", ["submitted", "rejected"])
+            .select(selectColumns).maybeSingle();
+          if (retryError || !retriedArrow) {
+            return json({ error: "Rekod telah berubah. Muat semula paparan dan cuba semula." }, 409);
+          }
+          savedArrow = retriedArrow;
+        } else if (insertArrowError || !insertedArrow) {
+          console.error("Arrow count insert failed:", insertArrowError?.message);
+          return json({ error: "Rekod anak panah tidak berjaya dihantar." }, 500);
+        } else {
+          savedArrow = insertedArrow;
+        }
+      }
+      return json({ submitted: true, record: savedArrow });
     }
 
     const sessionId = typeof body?.session_id === "string" ? body.session_id : "";
