@@ -73,6 +73,90 @@ export type Database = {
           },
         ]
       }
+      camp_checkin_config: {
+        Row: {
+          camp_id: string
+          center_lat: number
+          center_lng: number
+          coordinate_note: string | null
+          max_accuracy_m: number
+          radius_m: number
+          timezone: string
+          updated_at: string
+          window_after_minutes: number
+          window_before_minutes: number
+        }
+        ComputedFields: never
+        Insert: {
+          camp_id: string
+          center_lat: number
+          center_lng: number
+          coordinate_note?: string | null
+          max_accuracy_m?: number
+          radius_m?: number
+          timezone?: string
+          updated_at?: string
+          window_after_minutes?: number
+          window_before_minutes?: number
+        }
+        Update: {
+          camp_id?: string
+          center_lat?: number
+          center_lng?: number
+          coordinate_note?: string | null
+          max_accuracy_m?: number
+          radius_m?: number
+          timezone?: string
+          updated_at?: string
+          window_after_minutes?: number
+          window_before_minutes?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "camp_checkin_config_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: true
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      camp_merit_rules: {
+        Row: {
+          arrows_below_points: number
+          arrows_target_points: number
+          camp_id: string
+          daily_arrow_target: number
+          late_penalty: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          arrows_below_points?: number
+          arrows_target_points?: number
+          camp_id: string
+          daily_arrow_target?: number
+          late_penalty?: number
+          updated_at?: string
+        }
+        Update: {
+          arrows_below_points?: number
+          arrows_target_points?: number
+          camp_id?: string
+          daily_arrow_target?: number
+          late_penalty?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "camp_merit_rules_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: true
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       camp_participants: {
         Row: {
           camp_id: string
@@ -129,6 +213,60 @@ export type Database = {
           },
         ]
       }
+      camp_program_items: {
+        Row: {
+          activity_category: string
+          activity_details: string | null
+          activity_title: string
+          camp_id: string
+          created_at: string
+          display_order: number
+          end_time: string | null
+          id: string
+          is_parallel: boolean
+          program_date: string
+          start_time: string | null
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          activity_category?: string
+          activity_details?: string | null
+          activity_title: string
+          camp_id: string
+          created_at?: string
+          display_order: number
+          end_time?: string | null
+          id?: string
+          is_parallel?: boolean
+          program_date: string
+          start_time?: string | null
+          updated_at?: string
+        }
+        Update: {
+          activity_category?: string
+          activity_details?: string | null
+          activity_title?: string
+          camp_id?: string
+          created_at?: string
+          display_order?: number
+          end_time?: string | null
+          id?: string
+          is_parallel?: boolean
+          program_date?: string
+          start_time?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "camp_program_items_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       camps: {
         Row: {
           camp_code: string | null
@@ -180,54 +318,364 @@ export type Database = {
           },
         ]
       }
-      participants: {
+      er_matches: {
         Row: {
-          birth_date: string | null
-          contact_phone: string | null
+          camp_id: string
           created_at: string
           created_by: string | null
-          full_name: string
-          gender: string | null
-          guardian_name: string | null
-          guardian_phone: string | null
           id: string
+          match_number: number
           notes: string | null
-          participant_code: string
-          school_level: string | null
-          school_name: string | null
+          participant_a_id: string
+          participant_b_id: string | null
+          scheduled_at: string | null
+          score_a: number | null
+          score_b: number | null
+          stage_name: string
+          status: string
+          updated_at: string
+          venue: string | null
+          winner_participant_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          camp_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          match_number: number
+          notes?: string | null
+          participant_a_id: string
+          participant_b_id?: string | null
+          scheduled_at?: string | null
+          score_a?: number | null
+          score_b?: number | null
+          stage_name: string
+          status?: string
+          updated_at?: string
+          venue?: string | null
+          winner_participant_id?: string | null
+        }
+        Update: {
+          camp_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          match_number?: number
+          notes?: string | null
+          participant_a_id?: string
+          participant_b_id?: string | null
+          scheduled_at?: string | null
+          score_a?: number | null
+          score_b?: number | null
+          stage_name?: string
+          status?: string
+          updated_at?: string
+          venue?: string | null
+          winner_participant_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "er_match_participant_a_fk"
+            columns: ["camp_id", "participant_a_id"]
+            isOneToOne: false
+            referencedRelation: "camp_participants"
+            referencedColumns: ["camp_id", "participant_id"]
+          },
+          {
+            foreignKeyName: "er_match_participant_b_fk"
+            columns: ["camp_id", "participant_b_id"]
+            isOneToOne: false
+            referencedRelation: "camp_participants"
+            referencedColumns: ["camp_id", "participant_id"]
+          },
+          {
+            foreignKeyName: "er_match_winner_fk"
+            columns: ["camp_id", "winner_participant_id"]
+            isOneToOne: false
+            referencedRelation: "camp_participants"
+            referencedColumns: ["camp_id", "participant_id"]
+          },
+          {
+            foreignKeyName: "er_matches_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "er_matches_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      participant_daily_arrow_counts: {
+        Row: {
+          camp_id: string
+          coach_note: string | null
+          created_at: string
+          id: string
+          participant_id: string
+          participant_note: string | null
+          record_date: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_at: string
+          total_arrows: number
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          camp_id: string
+          coach_note?: string | null
+          created_at?: string
+          id?: string
+          participant_id: string
+          participant_note?: string | null
+          record_date: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string
+          total_arrows: number
+          updated_at?: string
+        }
+        Update: {
+          camp_id?: string
+          coach_note?: string | null
+          created_at?: string
+          id?: string
+          participant_id?: string
+          participant_note?: string | null
+          record_date?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string
+          total_arrows?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "daily_arrows_camp_participant_fk"
+            columns: ["camp_id", "participant_id"]
+            isOneToOne: false
+            referencedRelation: "camp_participants"
+            referencedColumns: ["camp_id", "participant_id"]
+          },
+          {
+            foreignKeyName: "participant_daily_arrow_counts_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_daily_arrow_counts_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      participant_merit_ledger: {
+        Row: {
+          camp_id: string
+          created_at: string
+          created_by: string | null
+          event_type: string
+          id: string
+          note: string | null
+          participant_id: string
+          points: number
+          source_key: string
+        }
+        ComputedFields: never
+        Insert: {
+          camp_id: string
+          created_at?: string
+          created_by?: string | null
+          event_type: string
+          id?: string
+          note?: string | null
+          participant_id: string
+          points: number
+          source_key: string
+        }
+        Update: {
+          camp_id?: string
+          created_at?: string
+          created_by?: string | null
+          event_type?: string
+          id?: string
+          note?: string | null
+          participant_id?: string
+          points?: number
+          source_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "merit_camp_participant_fk"
+            columns: ["camp_id", "participant_id"]
+            isOneToOne: false
+            referencedRelation: "camp_participants"
+            referencedColumns: ["camp_id", "participant_id"]
+          },
+          {
+            foreignKeyName: "participant_merit_ledger_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_merit_ledger_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      participant_qr_tokens: {
+        Row: {
+          camp_id: string
+          id: string
+          issued_at: string
+          issued_by: string | null
+          participant_id: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        ComputedFields: never
+        Insert: {
+          camp_id: string
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          participant_id: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          camp_id?: string
+          id?: string
+          issued_at?: string
+          issued_by?: string | null
+          participant_id?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "participant_qr_tokens_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_qr_tokens_issued_by_fkey"
+            columns: ["issued_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_qr_tokens_participant_id_fkey"
+            columns: ["participant_id"]
+            isOneToOne: false
+            referencedRelation: "participants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      participants: {
+        Row: {
+          age_years: number | null
+          birth_date: string | null
+          contact_phone: string | null
+          created_at: string
+          created_by: string | null
+          experience_level: string | null
+          full_name: string
+          gender: string | null
+          guardian_name: string | null
+          guardian_phone: string | null
+          health_notes: string | null
+          id: string
+          meal_fee_per_day: number
+          meal_required: boolean
+          notes: string | null
+          participant_code: string
+          photo_path: string | null
+          previous_coach: string | null
+          school_level: string | null
+          school_name: string | null
+          shirt_size: string | null
+          shooting_distance_note: string | null
+          shooting_distances: string[]
+          special_case: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          age_years?: number | null
           birth_date?: string | null
           contact_phone?: string | null
           created_at?: string
           created_by?: string | null
+          experience_level?: string | null
           full_name: string
           gender?: string | null
           guardian_name?: string | null
           guardian_phone?: string | null
+          health_notes?: string | null
           id?: string
+          meal_fee_per_day?: number
+          meal_required?: boolean
           notes?: string | null
           participant_code?: string
+          photo_path?: string | null
+          previous_coach?: string | null
           school_level?: string | null
           school_name?: string | null
+          shirt_size?: string | null
+          shooting_distance_note?: string | null
+          shooting_distances?: string[]
+          special_case?: boolean
           updated_at?: string
         }
         Update: {
+          age_years?: number | null
           birth_date?: string | null
           contact_phone?: string | null
           created_at?: string
           created_by?: string | null
+          experience_level?: string | null
           full_name?: string
           gender?: string | null
           guardian_name?: string | null
           guardian_phone?: string | null
+          health_notes?: string | null
           id?: string
+          meal_fee_per_day?: number
+          meal_required?: boolean
           notes?: string | null
           participant_code?: string
+          photo_path?: string | null
+          previous_coach?: string | null
           school_level?: string | null
           school_name?: string | null
+          shirt_size?: string | null
+          shooting_distance_note?: string | null
+          shooting_distances?: string[]
+          special_case?: boolean
           updated_at?: string
         }
         Relationships: [
@@ -264,6 +712,97 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      scoring_ends: {
+        Row: {
+          arrow_scores: NonNullable<Json>
+          camp_id: string
+          created_at: string
+          created_by: string | null
+          distance_m: number
+          end_number: number
+          id: string
+          participant_id: string
+          remarks: string | null
+          session_id: string
+          set_number: number
+          total_score: number
+          updated_at: string
+          verified_at: string | null
+          verified_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          arrow_scores: NonNullable<Json>
+          camp_id: string
+          created_at?: string
+          created_by?: string | null
+          distance_m: number
+          end_number?: number
+          id?: string
+          participant_id: string
+          remarks?: string | null
+          session_id: string
+          set_number?: number
+          total_score?: number
+          updated_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Update: {
+          arrow_scores?: NonNullable<Json>
+          camp_id?: string
+          created_at?: string
+          created_by?: string | null
+          distance_m?: number
+          end_number?: number
+          id?: string
+          participant_id?: string
+          remarks?: string | null
+          session_id?: string
+          set_number?: number
+          total_score?: number
+          updated_at?: string
+          verified_at?: string | null
+          verified_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "scoring_end_camp_participant_fk"
+            columns: ["camp_id", "participant_id"]
+            isOneToOne: false
+            referencedRelation: "camp_participants"
+            referencedColumns: ["camp_id", "participant_id"]
+          },
+          {
+            foreignKeyName: "scoring_end_session_camp_fk"
+            columns: ["session_id", "camp_id"]
+            isOneToOne: false
+            referencedRelation: "training_sessions"
+            referencedColumns: ["id", "camp_id"]
+          },
+          {
+            foreignKeyName: "scoring_ends_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scoring_ends_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "scoring_ends_verified_by_fkey"
+            columns: ["verified_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       training_sessions: {
         Row: {
