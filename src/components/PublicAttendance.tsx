@@ -230,7 +230,7 @@ export default function PublicAttendance({ token }: { token: string }) {
                 <div className={"program-timeline-item category-" + item.activity_category} key={item.id}>
                   <div className="program-time-column">
                     <strong>{item.start_time ? formatTime(item.start_time) : "—"}</strong>
-                    <span>{item.end_time ? formatTime(item.end_time) : item.start_time ? "hingga selesai" : "masa belum ditetapkan"}</span>
+                    <span>{item.end_time ? formatTime(item.end_time) : item.start_time ? "tamat belum ditetapkan" : "masa belum ditetapkan"}</span>
                   </div>
                   <div className="program-timeline-marker"><span /></div>
                   <div className="program-activity-card">
