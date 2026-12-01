@@ -1,45 +1,102 @@
 # Kem Memanah Beginner
 
-Sistem pengurusan kem memanah untuk peserta baharu. Antara muka utama menggunakan Bahasa Melayu.
+Aplikasi pengurusan kem memanah untuk peserta baharu. Antara muka utama menggunakan Bahasa Melayu.
+
+## Status pembangunan
+
+**Fasa 1 sedang dibangunkan.** Fungsi yang telah disediakan dalam aplikasi:
+
+- Log masuk staf (emel dan kata laluan)
+- Dashboard ringkasan
+- Pendaftaran dan senarai kem
+- Pangkalan data peserta dengan ID peserta automatik
+- Pendaftaran peserta ke dalam kem
+- Jadual sesi latihan
+- Rekod kehadiran peserta mengikut sesi (simpan automatik)
+
+Modul skor kelayakan, liga ER, ranking dan laporan akan dibina dalam fasa seterusnya.
 
 ## Teknologi
 
 - React + Vite + TypeScript
-- Supabase (PostgreSQL, Auth dan Row Level Security)
-- Tailwind/CSS untuk antaramuka
+- Supabase PostgreSQL dan Supabase Auth
 - GitHub untuk kawalan versi
+
+## Projek berkaitan
+
+- Supabase project: [kem-memanah-beginner](https://supabase.com/dashboard/project/uohrazejfbmmbrzrqwbo)
+- API URL: `https://uohrazejfbmmbrzrqwbo.supabase.co`
+- Repository: https://github.com/ganiaga137cg-dev/kem-memanah-beginner
 
 ## Keperluan
 
-- Node.js 20 atau lebih baharu
+- Node.js 22 atau lebih baharu
 - npm
 
 ## Jalankan secara tempatan
 
+1. Muat turun repository ini.
+2. Pasang dependencies:
+
+   ```bash
+   npm install
+   ```
+
+3. Salin `.env.example` kepada `.env.local`.
+4. Masukkan publishable key projek Supabase pada `VITE_SUPABASE_PUBLISHABLE_KEY`.
+5. Jalankan:
+
+   ```bash
+   npm run dev
+   ```
+
+Untuk semakan sebelum deploy:
+
 ```bash
-npm install
-cp .env.example .env
-npm run dev
+npm run typecheck
+npm run build
 ```
 
-Kemudian isi `.env` dengan URL projek Supabase dan **publishable key** projek baharu. Jangan letakkan `service_role` atau secret key dalam aplikasi frontend.
+## Pemboleh ubah persekitaran
 
-## Modul dirancang
+```bash
+VITE_SUPABASE_URL=https://uohrazejfbmmbrzrqwbo.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+```
 
-1. Papan pemuka
-2. Pengurusan kem
+Gunakan **publishable key** sahaja dalam aplikasi browser. Jangan masukkan `service_role` atau secret key dalam kod frontend atau GitHub.
+
+## Database — Fasa 1
+
+Jadual berikut telah diwujudkan dalam Supabase:
+
+- `profiles`
+- `camps`
+- `participants`
+- `camp_participants`
+- `training_sessions`
+- `attendance`
+
+Row Level Security (RLS) diaktifkan untuk semua jadual. Akses data diberikan kepada pengguna yang telah log masuk; tiada akses anonim kepada jadual ini.
+
+ID peserta dijana secara automatik dalam format `KMB-YYYY-00001`.
+
+## Pengurusan akaun
+
+Buat akaun staf melalui Supabase Authentication dan jemput pengguna yang dibenarkan sahaja. Aplikasi ini tidak menyediakan pendaftaran akaun awam. Semua staf yang telah log masuk berkongsi ruang kerja pengurusan yang sama buat masa ini.
+
+## Perancangan modul
+
+1. Dashboard
+2. Pengurusan kem dan kumpulan peserta
 3. Pangkalan data peserta dan profil
-4. Skor kelayakan (jarak boleh ditetapkan; 6 anak panah setiap end, 6 end setiap set, 2 set setiap jarak)
+4. Pemarkahan kelayakan (6 anak panah setiap end, 6 end setiap set, 2 set setiap jarak)
 5. Kehadiran
-6. Liga latihan Elimination Round (format Round Robin)
-7. Ranking, rekod peribadi dan laporan
+6. Liga latihan Elimination Round (Round Robin)
+7. Ranking, rekod peribadi, laporan dan analitik
 
-## Status
+## Keselamatan
 
-Fasa 0: rangka aplikasi dan sambungan asas disediakan. Skema pangkalan data, autentikasi, polisi RLS dan modul operasi akan dibangunkan secara berperingkat.
-
-## Projek Supabase
-
-Project ref: `uohrazejfbmmbrzrqwbo`
-
-Dashboard: https://supabase.com/dashboard/project/uohrazejfbmmbrzrqwbo
+- Jangan gunakan secret/service-role key di frontend.
+- Jangan aktifkan pendaftaran awam tanpa mengubah polisi akses terlebih dahulu.
+- Semak polisi RLS dan Supabase Advisors sebelum pelancaran.
