@@ -1,0 +1,1 @@
+grant usage, select on sequence public.participant_code_seq to authenticated;
