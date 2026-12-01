@@ -3,7 +3,51 @@ import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
 
-type Page = "dashboard" | "camps" | "participants" | "attendance";
+type Page = "dashboard" | "camps" | "participants" | "attendance" | "scoring" | "league" | "ranking" | "reports" | "settings";
+
+const navSections: { label: string; items: { page: Page; label: string; icon: string; available: boolean }[] }[] = [
+  { label: "UTAMA", items: [
+    { page: "dashboard", label: "Papan Pemuka", icon: "▦", available: true },
+    { page: "camps", label: "Pengurusan Kem", icon: "⌂", available: true },
+    { page: "participants", label: "Pangkalan Peserta", icon: "◎", available: true },
+  ] },
+  { label: "PENGURUSAN LATIHAN", items: [
+    { page: "attendance", label: "Kehadiran", icon: "✓", available: true },
+    { page: "scoring", label: "Skor Kelayakan", icon: "⊙", available: false },
+    { page: "league", label: "Liga ER", icon: "⚔", available: false },
+  ] },
+  { label: "PRESTASI", items: [
+    { page: "ranking", label: "Ranking", icon: "↗", available: false },
+    { page: "reports", label: "Laporan", icon: "▤", available: false },
+  ] },
+  { label: "SISTEM", items: [
+    { page: "settings", label: "Tetapan", icon: "⚙", available: false },
+  ] },
+];
+
+const pageTitles: Record<Page, string> = {
+  dashboard: "Papan Pemuka",
+  camps: "Pengurusan Kem",
+  participants: "Pangkalan Data Peserta",
+  attendance: "Rekod Kehadiran",
+  scoring: "Skor Kelayakan",
+  league: "Liga Elimination Round",
+  ranking: "Ranking Peserta",
+  reports: "Laporan & Analitik",
+  settings: "Tetapan Sistem",
+};
+
+const pageDescriptions: Record<Page, string> = {
+  dashboard: "Ringkasan keseluruhan aktiviti kem memanah.",
+  camps: "Daftar dan urus siri kem memanah.",
+  participants: "Pangkalan data peserta dan profil pemanah.",
+  attendance: "Rekod kehadiran peserta mengikut sesi latihan.",
+  scoring: "Rekod skor kelayakan mengikut jarak, set, end dan anak panah.",
+  league: "Urus liga latihan format Round Robin dan kiraan mata set.",
+  ranking: "Pantau kedudukan, pencapaian dan rekod peribadi peserta.",
+  reports: "Hasilkan ringkasan kem, prestasi dan laporan PDF.",
+  settings: "Pengurusan akaun staf dan konfigurasi sistem.",
+};
 type Camp = {
   id: string;
   camp_code: string | null;
@@ -418,6 +462,18 @@ function App() {
             <span>LATIHAN • DISIPLIN • PRESTASI</span>
             <h1>Mulakan langkah<br />sebagai pemanah.</h1>
             <p>Satu ruang untuk mengurus kem, peserta dan perkembangan latihan memanah.</p>
+            <div className="login-programs">
+              <div className="login-program-featured">
+                <span className="program-kicker">PROGRAM TERDEKAT</span>
+                <strong>Kem Recurve Siri 1</strong>
+                <span className="program-date">8–12 Disember 2026</span>
+              </div>
+              <div className="login-program-next">
+                <span className="program-kicker">SETERUSNYA</span>
+                <strong>Kem Recurve Siri 2</strong>
+                <span className="program-status">Akan datang</span>
+              </div>
+            </div>
           </div>
           <div className="login-target" aria-hidden="true"><div><div><div /></div></div></div>
           <span className="login-art-foot">SISTEM PENGURUSAN KEM MEMANAH</span>
@@ -448,21 +504,41 @@ function App() {
           <div className="brand-mark">KB</div>
           <div><strong>KEM MEMANAH</strong><span>BEGINNER</span></div>
         </div>
-        <div className="nav-label">MENU UTAMA</div>
+        <div className="sidebar-caption">RUANG KERJA PENGURUSAN</div>
         <nav className="navigation" aria-label="Menu utama">
-          <button className={page === "dashboard" ? "nav-link active" : "nav-link"} onClick={() => setPage("dashboard")}><span>▦</span> Papan Pemuka</button>
-          <button className={page === "camps" ? "nav-link active" : "nav-link"} onClick={() => setPage("camps")}><span>⌂</span> Pengurusan Kem</button>
-          <button className={page === "participants" ? "nav-link active" : "nav-link"} onClick={() => setPage("participants")}><span>◎</span> Peserta</button>
-          <button className={page === "attendance" ? "nav-link active" : "nav-link"} onClick={() => setPage("attendance")}><span>✓</span> Kehadiran</button>
+          {navSections.map((section) => (
+            <div className="nav-section" key={section.label}>
+              <div className="nav-label">{section.label}</div>
+              {section.items.map((item) => (
+                <button
+                  key={item.page}
+                  className={page === item.page ? "nav-link active" : "nav-link"}
+                  onClick={() => {
+                    setPage(item.page);
+                    if (!item.available) setNotice(`Modul ${item.label} akan dibangunkan dalam fasa seterusnya.`);
+                  }}
+                  type="button"
+                >
+                  <span className="nav-icon">{item.icon}</span>
+                  <span className="nav-text">{item.label}</span>
+                  {!item.available && <span className="nav-coming">Akan datang</span>}
+                </button>
+              ))}
+            </div>
+          ))}
         </nav>
-        <div className="sidebar-footer"><span className="status-dot" /> Sistem dalam talian</div>
+        <div className="sidebar-footer">
+          <span className="status-dot" />
+          <span>Sistem pengurusan kem</span>
+          <small>Versi 0.1 · Fasa 1</small>
+        </div>
       </aside>
 
       <section className="main-panel">
         <header className="topbar">
           <div>
             <div className="eyebrow">SISTEM PENGURUSAN LATIHAN</div>
-            <h1>{page === "dashboard" ? "Papan Pemuka" : page === "camps" ? "Pengurusan Kem" : page === "participants" ? "Pangkalan Data Peserta" : "Rekod Kehadiran"}</h1>
+            <h1>{pageTitles[page]}</h1><p className="topbar-subtitle">{pageDescriptions[page]}</p>
           </div>
           <div className="topbar-right">
             <div className="user-email">{session.user.email}</div>
@@ -485,6 +561,45 @@ function App() {
               <div className="welcome-index">01 / 06</div>
             </section>
 
+            <section className="featured-program-section">
+              <div className="section-heading featured-heading">
+                <div><div className="eyebrow">KALENDAR PROGRAM</div><h2>Kem Recurve</h2></div>
+                <span className="module-count">SIRI PROGRAM</span>
+              </div>
+              <div className="featured-program-grid">
+                <article className="featured-program-card featured-program-primary">
+                  <div className="featured-program-top">
+                    <span className="program-kicker">PROGRAM TERDEKAT</span>
+                    <span className="program-status program-status-confirmed">Akan berlangsung</span>
+                  </div>
+                  <div className="featured-program-body">
+                    <span className="program-series">SIRI 01</span>
+                    <h3>Kem Recurve Siri 1</h3>
+                    <div className="program-date-large"><span className="date-icon">▦</span><span>8–12 Disember 2026</span></div>
+                    <p>Program latihan asas recurve untuk peserta kem memanah beginner.</p>
+                  </div>
+                  <button className="program-action" type="button" onClick={() => {
+                    const featuredCamp = camps.find((camp) => camp.camp_code === "KMB-REC-2026-S1" || camp.camp_name === "Kem Recurve Siri 1");
+                    if (featuredCamp) setSelectedCampId(featuredCamp.id);
+                    setPage("camps");
+                  }}>Lihat maklumat kem <span>→</span></button>
+                </article>
+                <article className="featured-program-card featured-program-upcoming">
+                  <div className="featured-program-top">
+                    <span className="program-kicker">PROGRAM SETERUSNYA</span>
+                    <span className="program-status">Akan datang</span>
+                  </div>
+                  <div className="featured-program-body">
+                    <span className="program-series">SIRI 02</span>
+                    <h3>Kem Recurve Siri 2</h3>
+                    <div className="upcoming-date"><span>◷</span> Tarikh akan diumumkan</div>
+                    <p>Maklumat pendaftaran dan tarikh program akan dikemas kini kemudian.</p>
+                  </div>
+                  <span className="program-action program-action-muted">Maklumat menyusul</span>
+                </article>
+              </div>
+            </section>
+
             <section className="stats-grid">
               <article className="stat-card"><span className="stat-label">JUMLAH KEM</span><strong>{camps.length}</strong><span className="stat-caption">Semua siri kem</span></article>
               <article className="stat-card"><span className="stat-label">JUMLAH PESERTA</span><strong>{participants.length}</strong><span className="stat-caption">Rekod peserta unik</span></article>
@@ -492,10 +607,20 @@ function App() {
               <article className="stat-card"><span className="stat-label">PENDAFTARAN KEM</span><strong>{memberships.filter((item) => item.registration_status === "active").length}</strong><span className="stat-caption">Penyertaan aktif</span></article>
             </section>
 
-            <section className="section-heading"><div><div className="eyebrow">RINGKASAN</div><h2>Kem terkini</h2></div><button className="subtle-button" onClick={() => setPage("camps")}>Lihat semua kem →</button></section>
-            {camps.length === 0 ? <div className="empty-state"><div className="empty-icon">⌂</div><strong>Belum ada kem didaftarkan</strong><p>Mulakan dengan menambah siri kem pertama.</p><button className="primary-button compact" onClick={() => setPage("camps")}>Tambah kem pertama</button></div> :
-              <div className="camp-list">{camps.slice(0, 4).map((camp) => <button className="camp-row" key={camp.id} onClick={() => { setSelectedCampId(camp.id); setPage("camps"); }}><span className="camp-row-icon">⌂</span><span className="camp-row-main"><strong>{camp.camp_name}</strong><small>{camp.location || "Lokasi belum ditetapkan"} · {formatDate(camp.start_date)}</small></span><span className={`camp-status status-${camp.status}`}>{statusLabels[camp.status]}</span><span className="row-arrow">→</span></button>)}</div>
-            }
+            <section className="dashboard-lower-grid">
+              <div className="dashboard-panel">
+                <div className="panel-heading"><div><div className="eyebrow">RINGKASAN</div><h2>Kem terkini</h2></div><button className="subtle-button" onClick={() => setPage("camps")}>Lihat semua →</button></div>
+                {camps.length === 0 ? <div className="dashboard-empty compact-empty"><span className="empty-icon">⌂</span><strong>Belum ada kem lain didaftarkan</strong><p>Rekod kem baharu akan dipaparkan di sini.</p><button className="secondary-button" onClick={() => setPage("camps")}>Urus senarai kem</button></div> :
+                  <div className="camp-list">{camps.slice(0, 4).map((camp) => <button className="camp-row" key={camp.id} onClick={() => { setSelectedCampId(camp.id); setPage("camps"); }}><span className="camp-row-icon">⌂</span><span className="camp-row-main"><strong>{camp.camp_name}</strong><small>{camp.location || "Lokasi belum ditetapkan"} · {formatDate(camp.start_date)}</small></span><span className={`camp-status status-${camp.status}`}>{statusLabels[camp.status]}</span><span className="row-arrow">→</span></button>)}</div>
+                }
+              </div>
+              <div className="dashboard-panel">
+                <div className="panel-heading"><div><div className="eyebrow">JADUAL LATIHAN</div><h2>Sesi terkini</h2></div><button className="subtle-button" onClick={() => setPage("camps")}>Urus sesi →</button></div>
+                {trainingSessions.length === 0 ? <div className="dashboard-empty compact-empty"><span className="empty-icon">◷</span><strong>Belum ada sesi latihan</strong><p>Sesi latihan yang dijadualkan akan muncul di sini.</p><button className="secondary-button" onClick={() => setPage("camps")}>Jadualkan sesi</button></div> :
+                  <div className="agenda-list">{trainingSessions.slice(0, 5).map((item) => <div className="agenda-row" key={item.id}><div className="agenda-date"><strong>{new Date(`${item.session_date}T00:00:00`).getDate()}</strong><span>{new Intl.DateTimeFormat("ms-MY", { month: "short" }).format(new Date(`${item.session_date}T00:00:00`))}</span></div><div className="agenda-content"><strong>{item.session_title}</strong><small>{formatDate(item.session_date)} · {item.start_time?.slice(0, 5) || "Masa belum ditetapkan"}</small></div></div>)}</div>
+                }
+              </div>
+            </section>
           </>
         )}
 
@@ -582,6 +707,17 @@ function App() {
                 <div className="table-wrap"><table className="data-table attendance-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>STATUS KEHADIRAN</th></tr></thead><tbody>{attendanceRoster.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong></td><td><select value={attendanceValues[person.id] || ""} onChange={(event) => void updateAttendance(person.id, event.target.value as AttendanceStatus)}><option value="" disabled>Pilih status</option>{Object.entries(attendanceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>)}</tbody></table></div>
               }
             </> : <div className="empty-state attendance-empty"><div className="empty-icon">✓</div><strong>Pilih kem dan sesi latihan</strong><p>Senarai peserta akan dipaparkan untuk rekod kehadiran.</p></div>}
+          </section>
+        )}
+
+        {(["scoring", "league", "ranking", "reports", "settings"] as Page[]).includes(page) && (
+          <section className="module-placeholder">
+            <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "league" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : "⚙"}</div>
+            <span className="eyebrow">MODUL DALAM PERANCANGAN</span>
+            <h2>{pageTitles[page]}</h2>
+            <p>{pageDescriptions[page]}</p>
+            <span className="placeholder-status">Modul ini akan dibuka dalam fasa pembangunan seterusnya.</span>
+            <button className="secondary-button" type="button" onClick={() => setPage("dashboard")}>Kembali ke papan pemuka</button>
           </section>
         )}
 
