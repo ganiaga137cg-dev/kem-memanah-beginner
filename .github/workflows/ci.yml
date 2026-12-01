@@ -7,7 +7,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -20,8 +20,19 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Pasang dependencies
-        run: npm install --no-audit --no-fund
+      - name: Jana lockfile npm
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Simpan lockfile ke GitHub
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet -- package-lock.json; then
+            git add package-lock.json
+            git commit -m "chore: add npm lockfile"
+            git push
+          fi
+      - name: Pasang dependencies terkunci
+        run: npm ci --no-audit --no-fund
       - name: Semak TypeScript
         run: npm run typecheck
       - name: Bina aplikasi
