@@ -10,6 +10,8 @@ create table public.profiles (
   updated_at timestamptz not null default now()
 );
 
+create sequence public.participant_code_seq start with 1;
+
 create table public.camps (
   id uuid primary key default gen_random_uuid(),
   camp_code text unique,
@@ -28,7 +30,10 @@ create table public.camps (
 
 create table public.participants (
   id uuid primary key default gen_random_uuid(),
-  participant_code text not null unique,
+  participant_code text not null unique default (
+    'KMB-' || to_char(current_date, 'YYYY') || '-' ||
+    lpad(nextval('public.participant_code_seq')::text, 5, '0')
+  ),
   full_name text not null,
   gender text check (gender in ('lelaki', 'perempuan', 'tidak_dinyatakan')),
   birth_date date,
@@ -110,8 +115,6 @@ create index attendance_participant_idx on public.attendance(participant_id);
 create index attendance_camp_participant_idx on public.attendance(camp_id, participant_id);
 create index attendance_session_camp_idx on public.attendance(session_id, camp_id);
 create index attendance_marked_by_idx on public.attendance(marked_by);
-
-create sequence public.participant_code_seq start with 1;
 
 create or replace function public.set_updated_at()
 returns trigger
