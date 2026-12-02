@@ -23,6 +23,22 @@ type ReportRow = { id: string; version_number: number; snapshot: Record<string, 
 function pointsLabel(value: number) {
   return value > 0 ? `+${value}` : String(value);
 }
+function eventLabel(value: string) {
+  const labels: Record<string, string> = {
+    attendance_present: "Kehadiran",
+    attendance_punctual: "Tepat masa",
+    attendance_late: "Lewat",
+    attendance_absent: "Tidak hadir",
+    arrows_target_met: "Cukup 250 anak panah",
+    scoring_points: "Scoring",
+    er_points: "Ranking ER",
+    jogging_points: "Jogging",
+    coach_assessment: "Penilaian jurulatih",
+    manual_adjustment: "Pelarasan manual",
+    late: "Lewat",
+  };
+  return labels[value] ?? value;
+}
 function durationLabel(seconds: number) {
   const minutes = Math.floor(seconds / 60);
   const remaining = seconds % 60;
@@ -397,6 +413,27 @@ export default function MeritManagement({
           </section>
         )}
       </div>
+
+      <section className="merit-card">
+        <div className="merit-card-heading"><div><span className="eyebrow">LEJAR MERIT</span><h3>Sejarah merit atlet</h3></div>
+          <span className="module-count">{ledger.length} REKOD</span>
+        </div>
+        {ledger.length === 0 ? <div className="empty-state"><strong>Belum ada rekod merit</strong><p>Merit akan dipaparkan selepas aktiviti disahkan atau penilaian dibuat.</p></div> : (
+          <div className="table-wrap"><table className="data-table">
+            <thead><tr><th>TARIKH</th><th>ATLET</th><th>KOMPONEN</th><th>MERIT</th><th>CATATAN</th></tr></thead>
+            <tbody>{ledger.slice(0, 200).map((item) => {
+              const athlete = participantById.get(item.participant_id);
+              return <tr key={item.id}>
+                <td>{dateLabel(item.created_at)}</td>
+                <td><strong>{athlete ? scoreDisplayName(athlete.full_name, athlete.nickname) : "Atlet"}</strong></td>
+                <td>{eventLabel(item.event_type)}</td>
+                <td><strong className={item.points < 0 ? "ranking-negative" : "ranking-points"}>{pointsLabel(item.points)}</strong></td>
+                <td>{item.note || "—"}</td>
+              </tr>;
+            })}</tbody>
+          </table></div>
+        )}
+      </section>
 
       <section className="merit-card">
         <div className="merit-card-heading"><div><span className="eyebrow">PENGESAHAN KECERGASAN</span><h3>Rekod jogging atlet</h3></div>
