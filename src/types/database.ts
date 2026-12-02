@@ -697,6 +697,84 @@ export type Database = {
           },
         ]
       }
+      participant_jogging_records: {
+        Row: {
+          id: string
+          camp_id: string
+          participant_id: string
+          record_date: string
+          distance_km: number
+          duration_seconds: number
+          pace_seconds_per_km: number
+          participant_note: string | null
+          coach_note: string | null
+          status: string
+          reviewed_by: string | null
+          reviewed_at: string | null
+          merit_points: number
+          personal_best: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          camp_id: string
+          participant_id: string
+          record_date: string
+          distance_km: number
+          duration_seconds: number
+          participant_note?: string | null
+          coach_note?: string | null
+          status?: string
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          merit_points?: number
+          personal_best?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          camp_id?: string
+          participant_id?: string
+          record_date?: string
+          distance_km?: number
+          duration_seconds?: number
+          participant_note?: string | null
+          coach_note?: string | null
+          status?: string
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          merit_points?: number
+          personal_best?: boolean
+          created_by?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "jogging_camp_participant_fk"
+            columns: ["camp_id", "participant_id"]
+            isOneToOne: false
+            referencedRelation: "camp_participants"
+            referencedColumns: ["camp_id", "participant_id"]
+          },
+          {
+            foreignKeyName: "participant_jogging_records_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "participant_jogging_records_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
       participant_qr_tokens: {
         Row: {
           camp_id: string
