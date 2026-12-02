@@ -32,6 +32,7 @@ export default function AthletePerformance({ camps, participants, memberships, d
   const [merits,setMerits]=useState<Merit[]>([]);
   const [loading,setLoading]=useState(false);
   const [error,setError]=useState("");
+  const [refreshKey,setRefreshKey]=useState(0);
   const selected=participants.find(p=>p.id===participantId);
   const roster=useMemo(()=>memberships.filter(m=>m.camp_id===campId && m.registration_status==="active").map(m=>participants.find(p=>p.id===m.participant_id)).filter((p):p is Participant=>Boolean(p)).sort((a,b)=>a.full_name.localeCompare(b.full_name)),[campId,memberships,participants]);
   useEffect(()=>{ if(initialParticipantId){setParticipantId(initialParticipantId);onClearInitial?.();}},[initialParticipantId,onClearInitial]);
@@ -57,7 +58,7 @@ export default function AthletePerformance({ camps, participants, memberships, d
       setLoading(false);
     }
     void load();return()=>{active=false;};
-  },[campId,participantId]);
+  },[campId,participantId,refreshKey]);
 
   const arrowTotals=useMemo(()=>scores.reduce((acc,row)=>{const values=scoreArray(row.arrow_scores);const key=String(row.distance_m);const item=acc[key]??{arrows:0,score:0,ends:0};item.arrows+=values.length;item.score+=row.total_score;item.ends++;acc[key]=item;return acc;},{} as Record<string,{arrows:number;score:number;ends:number}>),[scores]);
   const verifiedArrows=arrows.reduce((sum,r)=>sum+r.total_arrows,0);
@@ -72,9 +73,8 @@ export default function AthletePerformance({ camps, participants, memberships, d
   const meritTotal=merits.reduce((sum,r)=>sum+r.points,0);
   const bestJogging=[...jogging].sort((a,b)=>a.pace_seconds_per_km-b.pace_seconds_per_km)[0];
   const bestAssessment=assessments.length?assessments.reduce((a,b)=>a.overall_score>b.overall_score?a:b):null;
-  const maxScore=Math.max(1,...Object.values(arrowTotals).map(v=>v.score/v.ends));
   return <section className="attendance-panel athlete-performance">
-    <div className="section-heading section-heading-top"><div><div className="eyebrow">DASHBOARD INDIVIDU ATLET</div><h2>Profil prestasi menyeluruh</h2></div><button className="secondary-button" type="button" disabled={loading||!participantId} onClick={()=>{setParticipantId(p=>p);}}>Muat semula</button></div>
+    <div className="section-heading section-heading-top"><div><div className="eyebrow">DASHBOARD INDIVIDU ATLET</div><h2>Profil prestasi menyeluruh</h2></div><button className="secondary-button" type="button" disabled={loading||!participantId} onClick={()=>setRefreshKey(k=>k+1)}>Muat semula</button></div>
     <div className="attendance-filters"><label>Pilih kem<select value={campId} onChange={e=>setCampId(e.target.value)}><option value="">Pilih kem</option>{camps.map(c=><option key={c.id} value={c.id}>{c.camp_name}</option>)}</select></label><label>Pilih atlet<select value={participantId} onChange={e=>setParticipantId(e.target.value)}><option value="">Pilih atlet</option>{roster.map(p=><option key={p.id} value={p.id}>{scoreDisplayName(p.full_name,p.nickname)} · {p.participant_code}</option>)}</select></label></div>
     {!selected?<div className="empty-state"><strong>Pilih kem dan atlet</strong><p>Semua rekod latihan, skor, kehadiran, jogging dan merit akan digabungkan dalam satu profil.</p></div>:<>
       <div className="athlete-profile-banner"><div className="athlete-profile-avatar">{scoreDisplayName(selected.full_name,selected.nickname).slice(0,1).toUpperCase()}</div><div className="athlete-profile-identity"><span>PROFIL ATLET · {selected.participant_code}</span><h3>{scoreDisplayName(selected.full_name,selected.nickname)}</h3><p>{selected.full_name}{selected.school_name? ` · ${selected.school_name}`:""}</p><div>{selected.experience_level||"Tahap pengalaman belum direkod"}{selected.shooting_distances?.length? ` · Jarak ${selected.shooting_distances.join(", ")}m`:""}</div></div><div className="athlete-profile-merit"><small>JUMLAH MERIT</small><strong>{meritTotal>0?"+":""}{meritTotal}</strong><span>Mata terkumpul kem ini</span></div></div>
@@ -82,7 +82,7 @@ export default function AthletePerformance({ camps, participants, memberships, d
       {loading?<div className="empty-state">Memuatkan semua rekod prestasi…</div>:<>
         <div className="athlete-kpi-grid">
           <article><span>SKOR MEMANAH</span><strong>{avgArrow?avgArrow.toFixed(2):"—"}</strong><small>Purata mata setiap anak panah</small></article>
-          <article><span>ANAK PANAH</span><strong>{(scoredArrows+verifiedArrows).toLocaleString("ms-MY")}</strong><small>{scoredArrows} scorecard · {verifiedArrows} latihan disahkan</small></article>
+          <article><span>ANAK PANAH</span><strong>{scoredArrows.toLocaleString("ms-MY")}</strong><small>Scorecard · {verifiedArrows.toLocaleString("ms-MY")} anak panah latihan disahkan</small></article>
           <article><span>KEHADIRAN</span><strong>{attendance.length?`${attendanceRate.toFixed(0)}%`:"—"}</strong><small>{present} hadir · {late} lewat · {absent} tidak hadir</small></article>
           <article><span>PERTANDINGAN ER</span><strong>{matches.length?wins+"/"+matches.length:"—"}</strong><small>{matches.length? `${(wins/matches.length*100).toFixed(0)}% kemenangan`:"Belum bertanding"}</small></article>
           <article><span>JOGGING</span><strong>{jogging.reduce((sum,r)=>sum+r.distance_km,0).toFixed(1)} km</strong><small>{jogging.length} rekod disahkan</small></article>
