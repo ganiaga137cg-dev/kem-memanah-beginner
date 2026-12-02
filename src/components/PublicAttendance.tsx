@@ -61,6 +61,7 @@ type ParticipantRanking = {
   participant_id: string;
   participant_code: string;
   full_name: string;
+  nickname: string | null;
   gender: string | null;
   merit_points: number;
   verified_end_count: number;
