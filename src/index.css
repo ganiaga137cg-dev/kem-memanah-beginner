@@ -999,3 +999,30 @@ button.program-action:hover { color: #173c30; }
 .activity-footnote { margin:0; color:#8b968e; font-size:9px; line-height:1.5; }
 @media(max-width:850px) { .activity-filters { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:520px) { .activity-filters { grid-template-columns:1fr; } .activity-heading { align-items:flex-start; } .activity-heading-actions { width:100%; justify-content:space-between; } }
+
+
+/* Per-camp operational settings */
+.settings-camp-section { display:grid; gap:16px; margin-top:25px; }
+.settings-camp-heading { display:flex; align-items:flex-end; justify-content:space-between; gap:18px; flex-wrap:wrap; }
+.settings-camp-heading h2 { margin:6px 0 4px; color:#263d31; font:800 21px Manrope,sans-serif; letter-spacing:-.7px; }
+.settings-camp-heading p { margin:0; color:#78877e; font-size:11px; line-height:1.5; }
+.settings-camp-picker { display:grid; gap:6px; min-width:min(300px,100%); color:#65766b; font-size:10px; font-weight:700; }
+.settings-camp-picker select { width:100%; padding:10px 12px; border:1px solid #dfe7df; border-radius:8px; color:#2c4334; background:#fff; font-size:11px; }
+.settings-selected-camp { display:flex; align-items:center; gap:9px 16px; flex-wrap:wrap; padding:11px 14px; border:1px solid #e3ebe3; border-radius:9px; background:#f8faf7; }
+.settings-selected-camp strong { color:#3e5846; font-size:11px; }
+.settings-selected-camp span { color:#7a8a7f; font-size:9px; }
+.settings-camp-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.settings-config-card { padding:20px; }
+.settings-config-icon,.settings-merit-icon { display:grid; place-items:center; width:43px; height:43px; flex:0 0 43px; border-radius:12px; background:#eaf1e9; color:#42674d; font:800 24px Manrope,sans-serif; }
+.settings-merit-icon { background:#f4f1e7; color:#89754b; font-size:20px; }
+.settings-coordinate-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px; }
+.settings-config-card .settings-form label { min-width:0; }
+.settings-full-label { width:100%; }
+.settings-timezone-note { padding:10px 12px; border:1px solid #e7ece5; border-radius:8px; background:#f7f9f6; color:#78867c; font-size:10px; }
+.settings-timezone-note strong { color:#46614d; }
+.settings-merit-preview { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px 12px; padding:12px; border:1px solid #e8ede7; border-radius:9px; background:#f9faf8; }
+.settings-merit-preview span { color:#78867c; font-size:10px; }
+.settings-merit-preview strong { color:#46614d; font-size:10px; font-variant-numeric:tabular-nums; text-align:right; }
+.settings-no-camp { padding:27px 20px; border:1px dashed #dce5dc; border-radius:10px; background:#fff; color:#7d8a81; text-align:center; font-size:11px; }
+@media(max-width:900px) { .settings-camp-grid { grid-template-columns:1fr; } }
+@media(max-width:560px) { .settings-coordinate-grid { grid-template-columns:1fr; } .settings-config-card { padding:15px; } .settings-camp-heading { align-items:flex-start; } .settings-camp-picker { width:100%; } }
