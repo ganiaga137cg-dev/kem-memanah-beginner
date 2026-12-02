@@ -2,6 +2,7 @@ import type { FormEvent } from "react";
 import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase";
+import { scoreDisplayName } from "./lib/participantNames";
 import QRCode from "qrcode";
 import PublicAttendance from "./components/PublicAttendance";
 import ScoringCard from "./components/ScoringCard";
@@ -865,11 +866,11 @@ function App() {
                 <div className="detail-heading"><div><div className="eyebrow">BUTIRAN KEM</div><h3>{selectedCamp.camp_name}</h3></div><span>{selectedCampMembers.length} peserta</span></div>
                 <div className="detail-meta"><span>Lokasi: {selectedCamp.location || "Belum ditetapkan"}</span><span>Tarikh: {formatDate(selectedCamp.start_date)}{selectedCamp.end_date ? ` – ${formatDate(selectedCamp.end_date)}` : ""}</span></div>
                 <div className="detail-subheading">Peserta berdaftar</div>
-                {selectedCampMembers.length === 0 ? <p className="muted-copy">Belum ada peserta dalam kem ini.</p> : <div className="mini-list">{selectedCampMembers.map((membership) => { const person = participants.find((item) => item.id === membership.participant_id); return person ? <div className="mini-member-row" key={membership.id}><span className="mini-avatar">{person.full_name.charAt(0).toUpperCase()}</span><span className="mini-member-copy"><strong>{person.full_name}</strong><small>{person.participant_code}</small></span><button className="mini-qr-button" type="button" disabled={busy} onClick={() => void generateParticipantQr(person)}>Kad QR</button></div> : null; })}</div>}
+                {selectedCampMembers.length === 0 ? <p className="muted-copy">Belum ada peserta dalam kem ini.</p> : <div className="mini-list">{selectedCampMembers.map((membership) => { const person = participants.find((item) => item.id === membership.participant_id); return person ? <div className="mini-member-row" key={membership.id}><span className="mini-avatar">{person.full_name.charAt(0).toUpperCase()}</span><span className="mini-member-copy"><strong>{scoreDisplayName(person.full_name, person.nickname)}</strong><small>{person.full_name} · {person.participant_code}</small></span><button className="mini-qr-button" type="button" disabled={busy} onClick={() => void generateParticipantQr(person)}>Kad QR</button></div> : null; })}</div>}
                 <form className="inline-form" onSubmit={addParticipantToCamp}>
                   <select value={newMemberId} onChange={(event) => setNewMemberId(event.target.value)} required>
                     <option value="">Pilih peserta untuk dimasukkan</option>
-                    {availableParticipants.map((person) => <option key={person.id} value={person.id}>{person.full_name} ({person.participant_code})</option>)}
+                    {availableParticipants.map((person) => <option key={person.id} value={person.id}>{scoreDisplayName(person.full_name, person.nickname)} — {person.full_name} ({person.participant_code})</option>)}
                   </select>
                   <button className="secondary-button" type="submit" disabled={busy || !newMemberId}>Tambah peserta</button>
                 </form>
@@ -956,7 +957,7 @@ function App() {
             {currentAttendanceSession ? <>
               <div className="attendance-session-title"><div><strong>{currentAttendanceSession.session_title}</strong><span>{formatDate(currentAttendanceSession.session_date)} · {attendanceRoster.length} peserta berdaftar</span></div><span className="auto-save-label"><span className="status-dot" /> Simpan automatik</span></div>
               {attendanceRoster.length === 0 ? <div className="empty-state"><strong>Tiada peserta berdaftar</strong><p>Masukkan peserta ke dalam kem terlebih dahulu.</p></div> :
-                <div className="table-wrap"><table className="data-table attendance-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>STATUS KEHADIRAN</th></tr></thead><tbody>{attendanceRoster.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong></td><td><select value={attendanceValues[person.id] || ""} onChange={(event) => void updateAttendance(person.id, event.target.value as AttendanceStatus)}><option value="" disabled>Pilih status</option>{Object.entries(attendanceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>)}</tbody></table></div>
+                <div className="table-wrap"><table className="data-table attendance-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>STATUS KEHADIRAN</th></tr></thead><tbody>{attendanceRoster.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{scoreDisplayName(person.full_name, person.nickname)}</strong><small className="table-subline">{person.full_name}</small></td><td><select value={attendanceValues[person.id] || ""} onChange={(event) => void updateAttendance(person.id, event.target.value as AttendanceStatus)}><option value="" disabled>Pilih status</option>{Object.entries(attendanceLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></td></tr>)}</tbody></table></div>
               }
             </> : <div className="empty-state attendance-empty"><div className="empty-icon">✓</div><strong>Pilih kem dan sesi latihan</strong><p>Senarai peserta akan dipaparkan untuk rekod kehadiran.</p></div>}
           </section>
