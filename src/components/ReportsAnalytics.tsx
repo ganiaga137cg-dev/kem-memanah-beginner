@@ -34,7 +34,8 @@ const emptyData: ReportData = {
 
 function csvCell(value: unknown) {
   const raw = String(value ?? "");
-  const text = /^[\\t\\r=+\\-@]/.test(raw) ? "'" + raw : raw;
+  const firstCharacter = raw.charAt(0);
+  const text = ["=", "+", "-", "@", "\t", "\r"].includes(firstCharacter) ? "'" + raw : raw;
   return '"' + text.replace(/"/g, '""') + '"';
 }
 function downloadCsv(filename: string, rows: unknown[][]) {
