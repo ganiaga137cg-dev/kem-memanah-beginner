@@ -221,6 +221,8 @@ function App() {
   const [performanceParticipantId, setPerformanceParticipantId] = useState("");
 
   const [password, setPassword] = useState("");
+  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
 
   const [campForm, setCampForm] = useState({
     camp_code: "",
@@ -263,7 +265,8 @@ function App() {
         setAuthReady(true);
       }
     });
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "PASSWORD_RECOVERY") setRecoveryMode(true);
       setSession(nextSession);
       setAuthReady(true);
     });
@@ -435,13 +438,31 @@ function App() {
     setBusy(false);
     if (error) setNotice("Log masuk tidak berjaya. Semak kata laluan dan cuba lagi.");
   }
+  async function handleSaveNewPassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || newPassword.length < 8) {
+      setNotice("Kata laluan baharu mesti sekurang-kurangnya 8 aksara.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await client.auth.updateUser({ password: newPassword });
+    setBusy(false);
+    if (error) {
+      setNotice(`Gagal menetapkan kata laluan: ${error.message}`);
+      return;
+    }
+    setRecoveryMode(false);
+    setNewPassword("");
+    setNotice("Kata laluan Admin berjaya dikemas kini. Sila log masuk.");
+    await client.auth.signOut();
+  }
   async function handleResetPassword() {
     if (!client || !adminLoginEmail) {
       setNotice("Fungsi pemulihan kata laluan belum dikonfigurasikan untuk akaun Admin.");
       return;
     }
     setBusy(true);
-    const { error } = await client.auth.resetPasswordForEmail(adminLoginEmail, { redirectTo: window.location.origin });
+    const { error } = await client.auth.resetPasswordForEmail(adminLoginEmail, { redirectTo: "https://kem-recurve-kedah.netlify.app" });
     setBusy(false);
     setNotice(error ? "Permintaan pemulihan kata laluan tidak berjaya." : "Pautan pemulihan telah dihantar ke e-mel pemulihan akaun Admin.");
   }
@@ -678,6 +699,20 @@ function App() {
   }
 
   if (publicQrToken) return <PublicAttendance token={publicQrToken} />;
+
+  if (recoveryMode) {
+    return (
+      <div className="login-screen"><div className="login-panel"><div className="login-form-wrap">
+        <p className="eyebrow">PEMULIHAN AKAUN ADMIN</p><h2>Tetapkan kata laluan baharu</h2>
+        <p className="login-subtitle">Masukkan kata laluan baharu untuk akaun Admin KEM Recurve.</p>
+        <form onSubmit={handleSaveNewPassword} className="form-stack">
+          <label>Kata laluan baharu<input type="password" autoComplete="new-password" minLength={8} required value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="Minimum 8 aksara" /></label>
+          <button className="primary-button" type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Simpan kata laluan"}</button>
+        </form>
+        {notice && <div className="notice notice-error">{notice}</div>}
+      </div></div></div>
+    );
+  }
 
   if (session && (!accessCheckReady || accessAllowed === null)) {
     return <div className="loading-screen"><div className="loading-mark">KB</div><p>Menyemak akses akaun…</p></div>;
