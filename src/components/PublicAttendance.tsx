@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { scoreDisplayName } from "../lib/participantNames";
 
@@ -317,7 +318,7 @@ export default function PublicAttendance({ token }: { token: string }) {
     }
   }
 
-  async function submitJogging(event: React.FormEvent<HTMLFormElement>) {
+  async function submitJogging(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client || joggingBusy) return;
     const minutes = Number(joggingMinutes);
