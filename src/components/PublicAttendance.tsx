@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { scoreDisplayName } from "../lib/participantNames";
 
 type PublicSession = {
   id: string; session_title: string; session_date: string; start_time: string | null;
@@ -843,7 +844,7 @@ export default function PublicAttendance({ token }: { token: string }) {
                 </div>}
                 {next && draft && <div className="public-er-entry">
                   <div className="public-er-entry-title"><strong>{next.isShootOff ? `SHOOT-OFF ${next.endNumber - 5}` : `END ${next.endNumber}`}</strong><span>{next.isShootOff ? "1 anak panah" : "3 anak panah"}</span></div>
-                  <p>Masukkan skor Pemanah {side} ({data.participant.full_name})</p>
+                  <p>Masukkan skor Pemanah {side} ({scoreDisplayName(data.participant.full_name)})</p>
                   <div className="public-er-arrow-inputs">
                     {draft.arrows.map((value, index) => <label key={index}>A{index + 1}
                       <input type="number" min="0" max="10" step="1" inputMode="numeric" value={value} placeholder="0–10"
