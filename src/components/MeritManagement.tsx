@@ -242,7 +242,12 @@ export default function MeritManagement({
     }
     setSaving(true);
     setError("");
-    const { error: updateError } = await client.from("profiles").update(changes).eq("id", person.id);
+    const { error: updateError } = await client.rpc("admin_update_staff_access", {
+      p_user_id: person.id,
+      p_role: changes.role ?? person.role,
+      p_can_view_merit_reports: changes.can_view_merit_reports ?? person.can_view_merit_reports,
+      p_access_enabled: changes.access_enabled ?? person.access_enabled,
+    });
     setSaving(false);
     if (updateError) {
       setError(`Akses staf tidak berjaya dikemas kini: ${updateError.message}`);
