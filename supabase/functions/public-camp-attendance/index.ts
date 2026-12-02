@@ -148,7 +148,7 @@ Deno.serve(async (req: Request) => {
         return json({ error: "Maklumat peserta, jadual atau rekod latihan gagal dimuatkan." }, 500);
       }
       const rankingsResult = await admin.from("camp_participant_rankings")
-        .select("participant_id,participant_code,full_name,gender,rank_position,rank_male,rank_female")
+        .select("participant_id,full_name,gender,rank_position,rank_male,rank_female")
         .eq("camp_id", savedToken.camp_id)
         .order("rank_position", { ascending: true, nullsFirst: false });
       if (rankingsResult.error) {
