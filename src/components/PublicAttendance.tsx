@@ -96,6 +96,11 @@ function formatPoints(value: number) {
   return value > 0 ? `+${value}` : String(value);
 }
 
+function formatERStageName(value: string) {
+  const match = value.match(/^Round Robin - Pusingan\\s+(\\d+)$/i);
+  return match ? `Pusingan ${Number(match[1])}` : value;
+}
+
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("ms-MY", {
     weekday: "long", day: "numeric", month: "long", year: "numeric",
@@ -790,7 +795,7 @@ export default function PublicAttendance({ token }: { token: string }) {
     {activeTab === "er" && (
       <section className="participant-coming-panel participant-er-panel">
         <div className="public-score-heading">
-          <div><span className="eyebrow">ELIMINATION ROUND</span><h3>Perlawanan saya</h3></div>
+          <div><span className="eyebrow">ROUND ROBIN LEAGUE</span><h3>Jadual perlawanan saya</h3></div>
           <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
         </div>
         <p>Masukkan skor anak panah sendiri sahaja. Skor Pemanah A dan B akan digabungkan selepas kedua-dua pihak menghantar rekod. Mata set dan pemenang dikira secara automatik.</p>
@@ -813,7 +818,7 @@ export default function PublicAttendance({ token }: { token: string }) {
               const winnerName = match.winner_participant_id === data.participant.id ? data.participant.full_name :
                 match.winner_participant_id ? opponent?.full_name ?? "Pemenang" : "";
               return <article className="public-er-match-card" key={match.id}>
-                <header><div><span className="eyebrow">{match.stage_name}</span><h4>Perlawanan {match.match_number}</h4></div>
+                <header><div><span className="eyebrow">{formatERStageName(match.stage_name)}</span><h4>Perlawanan {match.match_number}</h4></div>
                   <span className={`public-er-status public-er-status-${match.status}`}>{match.status === "in_progress" ? "Sedang berlangsung" : match.status === "completed" ? "Selesai" : match.status === "walkover" ? "Walkover" : match.status === "cancelled" ? "Dibatalkan" : "Dijadualkan"}</span>
                 </header>
                 <div className="public-er-score-line">
