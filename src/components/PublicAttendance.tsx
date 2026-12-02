@@ -48,7 +48,7 @@ type ERSubmissionRecord = {
   id: string; match_id: string; participant_id: string; end_number: number; is_shoot_off: boolean;
   arrow_scores: number[]; shoot_off_distance_mm: number | null; submitted_at: string;
 };
-type EROpponent = { id: string; full_name: string; participant_code: string };
+type EROpponent = { id: string; full_name: string; nickname: string | null; participant_code: string };
 type CampAnnouncement = {
   id: string;
   title: string;
@@ -74,7 +74,7 @@ type ParticipantRanking = {
   rank_position: number | null;
 };
 type LookupResponse = {
-  participant: { id: string; full_name: string; photo_url: string | null };
+  participant: { id: string; full_name: string; nickname: string | null; photo_url: string | null };
   camp: { id: string; camp_name: string; start_date: string; end_date: string | null; location: string | null };
   sessions: PublicSession[];
   program: PublicProgramItem[];
@@ -501,7 +501,7 @@ export default function PublicAttendance({ token }: { token: string }) {
     </header>
     <div className="public-welcome">
       <span className="public-chip">KAD QR PESERTA</span>
-      <h2>Assalamualaikum, {data.participant.full_name}</h2>
+      <h2>Assalamualaikum, {scoreDisplayName(data.participant.full_name, data.participant.nickname)}</h2>
       <p>{data.camp.location || "Lokasi kem"} · {formatDate(data.camp.start_date)}{data.camp.end_date ? " hingga " + formatDate(data.camp.end_date) : ""}</p>
       <div className="public-progress"><strong>{confirmedCount} / {sessions.length}</strong><span>pengesahan sesi direkodkan</span></div>
     </div>
@@ -696,6 +696,7 @@ export default function PublicAttendance({ token }: { token: string }) {
           )}
           <div style={{ minWidth: 0, flex: "1 1 220px" }}>
             <h3 style={{ margin: "0 0 6px" }}>{data.participant.full_name}</h3>
+            <p style={{ margin: "0 0 7px", color: "#176b73", fontWeight: 800 }}>Nama panggilan: {scoreDisplayName(data.participant.full_name, data.participant.nickname)}</p>
             <p style={{ margin: 0 }}>Gambar profil ini hanya boleh dikemas kini melalui kad QR peserta berdaftar.</p>
           </div>
         </div>
@@ -816,16 +817,16 @@ export default function PublicAttendance({ token }: { token: string }) {
                 distance: ownSaved?.shoot_off_distance_mm === null || ownSaved?.shoot_off_distance_mm === undefined ? "" : String(ownSaved.shoot_off_distance_mm),
               } : null;
               const ownTotal = draft ? draft.arrows.reduce((sum, value) => sum + (value.trim() === "" ? 0 : Number(value)), 0) : 0;
-              const winnerName = match.winner_participant_id === data.participant.id ? data.participant.full_name :
-                match.winner_participant_id ? opponent?.full_name ?? "Pemenang" : "";
+              const winnerName = match.winner_participant_id === data.participant.id ? scoreDisplayName(data.participant.full_name, data.participant.nickname) :
+                match.winner_participant_id ? scoreDisplayName(opponent?.full_name ?? "Pemenang", opponent?.nickname) : "";
               return <article className="public-er-match-card" key={match.id}>
                 <header><div><span className="eyebrow">{formatERStageName(match.stage_name)}</span><h4>Perlawanan {match.match_number}</h4></div>
                   <span className={`public-er-status public-er-status-${match.status}`}>{match.status === "in_progress" ? "Sedang berlangsung" : match.status === "completed" ? "Selesai" : match.status === "walkover" ? "Walkover" : match.status === "cancelled" ? "Dibatalkan" : "Dijadualkan"}</span>
                 </header>
                 <div className="public-er-score-line">
-                  <div className={match.winner_participant_id === match.participant_a_id ? "winner" : ""}><span>A · {isA ? data.participant.full_name : opponent?.full_name ?? "Pemanah A"}</span><strong>{match.score_a ?? 0}</strong></div>
+                  <div className={match.winner_participant_id === match.participant_a_id ? "winner" : ""}><span>A · {isA ? scoreDisplayName(data.participant.full_name, data.participant.nickname) : scoreDisplayName(opponent?.full_name ?? "Pemanah A", opponent?.nickname)}</span><strong>{match.score_a ?? 0}</strong></div>
                   <b>—</b>
-                  <div className={match.winner_participant_id === match.participant_b_id ? "winner" : ""}><span>B · {!isA ? data.participant.full_name : opponent?.full_name ?? "Pemanah B"}</span><strong>{match.score_b ?? 0}</strong></div>
+                  <div className={match.winner_participant_id === match.participant_b_id ? "winner" : ""}><span>B · {!isA ? scoreDisplayName(data.participant.full_name, data.participant.nickname) : scoreDisplayName(opponent?.full_name ?? "Pemanah B", opponent?.nickname)}</span><strong>{match.score_b ?? 0}</strong></div>
                 </div>
                 <small className="public-er-score-caption">MATA SET · keputusan setiap end: 2 / 1 / 0</small>
                 {winnerName && <p className="public-er-winner">Pemenang: <strong>{winnerName}</strong></p>}
@@ -844,7 +845,7 @@ export default function PublicAttendance({ token }: { token: string }) {
                 </div>}
                 {next && draft && <div className="public-er-entry">
                   <div className="public-er-entry-title"><strong>{next.isShootOff ? `SHOOT-OFF ${next.endNumber - 5}` : `END ${next.endNumber}`}</strong><span>{next.isShootOff ? "1 anak panah" : "3 anak panah"}</span></div>
-                  <p>Masukkan skor Pemanah {side} ({scoreDisplayName(data.participant.full_name)})</p>
+                  <p>Masukkan skor Pemanah {side} ({scoreDisplayName(data.participant.full_name, data.participant.nickname)})</p>
                   <div className="public-er-arrow-inputs">
                     {draft.arrows.map((value, index) => <label key={index}>A{index + 1}
                       <input type="number" min="0" max="10" step="1" inputMode="numeric" value={value} placeholder="0–10"
