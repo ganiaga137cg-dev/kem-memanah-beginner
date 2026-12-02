@@ -63,7 +63,7 @@ const pageDescriptions: Record<Page, string> = {
   ranking: "Kedudukan keseluruhan berdasarkan prestasi dan mata merit.",
   reports: "Hasilkan ringkasan kem, prestasi dan laporan PDF.",
   announcements: "Hebahan jadual, perubahan masa dan makluman rasmi kem.",
-  settings: "Pengurusan akaun staf dan konfigurasi sistem.",
+  settings: "Profil akaun Admin dan keselamatan akses sistem.",
 };
 type Camp = {
   id: string;
@@ -171,6 +171,7 @@ const programCategoryLabels: Record<string, string> = {
 
 function App() {
   const client = supabase;
+  const adminLoginEmail = (import.meta.env.VITE_ADMIN_LOGIN_EMAIL ?? "").trim();
   const [authReady, setAuthReady] = useState(false);
   const [session, setSession] = useState<Session | null>(null);
   const [accessAllowed, setAccessAllowed] = useState<boolean | null>(null);
@@ -196,7 +197,6 @@ function App() {
   const [arrowReviewBusyId, setArrowReviewBusyId] = useState("");
   const [search, setSearch] = useState("");
 
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
   const [campForm, setCampForm] = useState({
@@ -401,24 +401,26 @@ function App() {
   async function handleLogin(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client) return;
-    setBusy(true);
-    setNotice("");
-    const { error } = await client.auth.signInWithPassword({ email: email.trim(), password });
-    setBusy(false);
-    if (error) setNotice(`Log masuk tidak berjaya: ${error.message}`);
-  }
-
-  async function handleResetPassword() {
-    if (!client || !email.trim()) {
-      setNotice("Masukkan alamat e-mel dahulu untuk menetapkan semula kata laluan.");
+    if (!adminLoginEmail) {
+      setNotice("Tetapan dalaman akaun Admin belum disediakan. Hubungi pentadbir sistem.");
       return;
     }
     setBusy(true);
-    const { error } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: window.location.origin });
+    setNotice("");
+    const { error } = await client.auth.signInWithPassword({ email: adminLoginEmail, password });
     setBusy(false);
-    setNotice(error ? error.message : "Pautan tetapan semula kata laluan telah diminta. Semak e-mel anda.");
+    if (error) setNotice("Log masuk tidak berjaya. Semak kata laluan dan cuba lagi.");
   }
-
+  async function handleResetPassword() {
+    if (!client || !adminLoginEmail) {
+      setNotice("Fungsi pemulihan kata laluan belum dikonfigurasikan untuk akaun Admin.");
+      return;
+    }
+    setBusy(true);
+    const { error } = await client.auth.resetPasswordForEmail(adminLoginEmail, { redirectTo: window.location.origin });
+    setBusy(false);
+    setNotice(error ? "Permintaan pemulihan kata laluan tidak berjaya." : "Pautan pemulihan telah dihantar ke e-mel pemulihan akaun Admin.");
+  }
   async function handleSignOut() {
     if (!client) return;
     await client.auth.signOut();
@@ -673,10 +675,9 @@ function App() {
           <div className="login-form-wrap">
             <p className="eyebrow">SELAMAT DATANG</p>
             <h2>Log masuk</h2>
-            <p className="login-subtitle">Gunakan akaun staf yang telah didaftarkan oleh pentadbir sistem.</p>
+            <p className="login-subtitle">Akses pentadbir sistem. Masukkan kata laluan untuk meneruskan.</p>
             <form onSubmit={handleLogin} className="form-stack">
-              <label>E-mel<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="nama@organisasi.com" /></label>
-              <label>Kata laluan<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Masukkan kata laluan" /></label>
+              <label>Kata laluan<input type="password" autoComplete="current-password" required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Masukkan kata laluan Admin" /></label>
               <button className="primary-button" type="submit" disabled={busy}>{busy ? "Sedang log masuk…" : "Log masuk ke sistem"}</button>
             </form>
             <button className="text-button" type="button" onClick={handleResetPassword} disabled={busy}>Lupa kata laluan?</button>
@@ -733,7 +734,7 @@ function App() {
             <h1>{pageTitles[page]}</h1><p className="topbar-subtitle">{pageDescriptions[page]}</p>
           </div>
           <div className="topbar-right">
-            <div className="user-email">{session.user.email}</div>
+            <div className="user-email">Pentadbir</div>
             <button className="signout-button" type="button" onClick={handleSignOut}>Log keluar</button>
           </div>
         </header>
