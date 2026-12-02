@@ -14,8 +14,9 @@ import Settings from "./components/Settings";
 import ActivityLog from "./components/ActivityLog";
 import JoggingModule from "./components/JoggingModule";
 import CoachAssessment from "./components/CoachAssessment";
+import AthletePerformance from "./components/AthletePerformance";
 
-type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "jogging" | "assessment" | "scoring" | "elimination" | "er-ranking" | "ranking" | "reports" | "announcements" | "activity" | "settings";
+type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "jogging" | "assessment" | "athlete-profile" | "scoring" | "elimination" | "er-ranking" | "ranking" | "reports" | "announcements" | "activity" | "settings";
 
 const navSections: { label: string; items: { page: Page; label: string; icon: string; available: boolean }[] }[] = [
   { label: "UTAMA", items: [
@@ -35,6 +36,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
   { label: "PRESTASI", items: [
     { page: "er-ranking", label: "Ranking ER", icon: "🏆", available: true },
     { page: "ranking", label: "Ranking Keseluruhan", icon: "↗", available: true },
+    { page: "athlete-profile", label: "Profil Prestasi Atlet", icon: "◎", available: true },
     { page: "reports", label: "Laporan", icon: "▤", available: true },
   ] },
   { label: "SISTEM", items: [
@@ -53,6 +55,7 @@ const pageTitles: Record<Page, string> = {
   arrows: "Kiraan Anak Panah",
   jogging: "Jogging & Rekod PB",
   assessment: "Penilaian Jurulatih",
+  "athlete-profile": "Profil Prestasi Atlet",
   scoring: "Skor Memanah",
   elimination: "Pertandingan Rotate (ER)",
   "er-ranking": "Ranking ER",
@@ -72,6 +75,7 @@ const pageDescriptions: Record<Page, string> = {
   arrows: "Rekod jumlah anak panah harian dan pengesahan jurulatih.",
   jogging: "Rekod jarak, masa, pace dan rekod peribadi atlet dengan pengesahan jurulatih.",
   assessment: "Penilaian teknik, konsistensi, disiplin, komitmen dan perkembangan atlet.",
+  "athlete-profile": "Gabungan rekod skor, kehadiran, ER, jogging, penilaian coach dan mata merit setiap atlet.",
   scoring: "Rekod skor memanah mengikut jarak, set, end dan anak panah.",
   elimination: "Jadual rotate semua lawan semua, keputusan dan rekod perlawanan ER.",
   "er-ranking": "Leaderboard liga ER berdasarkan jumlah kemenangan atlet.",
@@ -214,6 +218,7 @@ function App() {
   const [arrowReviewBusyId, setArrowReviewBusyId] = useState("");
   const [search, setSearch] = useState("");
   const [nicknameEditor, setNicknameEditor] = useState<{ id: string; full_name: string; nickname: string } | null>(null);
+  const [performanceParticipantId, setPerformanceParticipantId] = useState("");
 
   const [password, setPassword] = useState("");
 
@@ -913,7 +918,7 @@ function App() {
               <div className="section-heading section-heading-top"><div><div className="eyebrow">PANGKALAN DATA</div><h2>Senarai peserta</h2></div><span className="module-count">{participants.length} PESERTA</span></div>
               <div className="search-wrap"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama, ID atau sekolah…" /></div>
               {filteredParticipants.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><strong>Tiada rekod peserta</strong><p>Daftar peserta baharu menggunakan borang di sebelah.</p></div> :
-                <div className="table-wrap"><table className="data-table"><thead><tr><th>ID PESERTA</th><th>NAMA / PROFIL</th><th>UMUR</th><th>SEKOLAH</th><th>PENGALAMAN</th><th>JARAK</th><th>BAJU</th><th>MAKAN</th></tr></thead><tbody>{filteredParticipants.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong><small className="table-subline">{person.nickname ? `Nama panggilan: ${person.nickname}` : "Nama panggilan belum ditetapkan"}</small><button type="button" className="subtle-button participant-nickname-edit" onClick={() => setNicknameEditor({ id: person.id, full_name: person.full_name, nickname: person.nickname ?? "" })}>Ubah nama panggilan</button>{person.previous_coach && <small className="table-subline">Coach: {person.previous_coach}</small>}{person.special_case && <small className="table-subline">Kes khas</small>}</td><td>{person.age_years ? person.age_years + " tahun" : "—"}</td><td>{person.school_name || "—"}<small className="table-subline">{person.school_level || ""}</small></td><td>{person.experience_level || "—"}</td><td>{person.shooting_distances?.length ? person.shooting_distances.join(", ") : person.shooting_distance_note || "—"}</td><td>{person.shirt_size || "—"}</td><td>{person.meal_required ? "Ya · RM" + Number(person.meal_fee_per_day ?? 0).toFixed(0) + "/hari" : "Bawa bekal"}</td></tr>)}</tbody></table></div>
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>ID PESERTA</th><th>NAMA / PROFIL</th><th>UMUR</th><th>SEKOLAH</th><th>PENGALAMAN</th><th>JARAK</th><th>BAJU</th><th>MAKAN</th></tr></thead><tbody>{filteredParticipants.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong><small className="table-subline">{person.nickname ? `Nama panggilan: ${person.nickname}` : "Nama panggilan belum ditetapkan"}</small><button type="button" className="subtle-button participant-nickname-edit" onClick={() => setNicknameEditor({ id: person.id, full_name: person.full_name, nickname: person.nickname ?? "" })}>Ubah nama panggilan</button><button type="button" className="subtle-button participant-nickname-edit" onClick={() => { setPerformanceParticipantId(person.id); setPage("athlete-profile"); }}>Lihat profil prestasi</button>{person.previous_coach && <small className="table-subline">Coach: {person.previous_coach}</small>}{person.special_case && <small className="table-subline">Kes khas</small>}</td><td>{person.age_years ? person.age_years + " tahun" : "—"}</td><td>{person.school_name || "—"}<small className="table-subline">{person.school_level || ""}</small></td><td>{person.experience_level || "—"}</td><td>{person.shooting_distances?.length ? person.shooting_distances.join(", ") : person.shooting_distance_note || "—"}</td><td>{person.shirt_size || "—"}</td><td>{person.meal_required ? "Ya · RM" + Number(person.meal_fee_per_day ?? 0).toFixed(0) + "/hari" : "Bawa bekal"}</td></tr>)}</tbody></table></div>
               }
             </section>
             <aside className="side-form-card">
@@ -1041,6 +1046,10 @@ function App() {
 
         {page === "jogging" && (
           <JoggingModule camps={camps} participants={participants} memberships={memberships} defaultCampId={selectedCampId} />
+        )}
+
+        {page === "athlete-profile" && (
+          <AthletePerformance camps={camps} participants={participants} memberships={memberships} defaultCampId={selectedCampId} initialParticipantId={performanceParticipantId} onClearInitial={() => setPerformanceParticipantId("")} />
         )}
 
         {page === "assessment" && (
