@@ -13,8 +13,9 @@ import Announcements from "./components/Announcements";
 import Settings from "./components/Settings";
 import ActivityLog from "./components/ActivityLog";
 import JoggingModule from "./components/JoggingModule";
+import CoachAssessment from "./components/CoachAssessment";
 
-type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "jogging" | "scoring" | "elimination" | "er-ranking" | "ranking" | "reports" | "announcements" | "activity" | "settings";
+type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "jogging" | "assessment" | "scoring" | "elimination" | "er-ranking" | "ranking" | "reports" | "announcements" | "activity" | "settings";
 
 const navSections: { label: string; items: { page: Page; label: string; icon: string; available: boolean }[] }[] = [
   { label: "UTAMA", items: [
@@ -27,6 +28,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
     { page: "attendance", label: "Kehadiran", icon: "✓", available: true },
     { page: "arrows", label: "Kiraan Anak Panah", icon: "➶", available: true },
     { page: "jogging", label: "Jogging & PB", icon: "🏃", available: true },
+    { page: "assessment", label: "Penilaian Coach", icon: "★", available: true },
     { page: "scoring", label: "Skor Memanah", icon: "⊙", available: true },
     { page: "elimination", label: "Pertandingan Rotate (ER)", icon: "⚔", available: true },
   ] },
@@ -50,6 +52,7 @@ const pageTitles: Record<Page, string> = {
   attendance: "Rekod Kehadiran",
   arrows: "Kiraan Anak Panah",
   jogging: "Jogging & Rekod PB",
+  assessment: "Penilaian Jurulatih",
   scoring: "Skor Memanah",
   elimination: "Pertandingan Rotate (ER)",
   "er-ranking": "Ranking ER",
@@ -68,6 +71,7 @@ const pageDescriptions: Record<Page, string> = {
   attendance: "Rekod kehadiran peserta mengikut sesi latihan.",
   arrows: "Rekod jumlah anak panah harian dan pengesahan jurulatih.",
   jogging: "Rekod jarak, masa, pace dan rekod peribadi atlet dengan pengesahan jurulatih.",
+  assessment: "Penilaian teknik, konsistensi, disiplin, komitmen dan perkembangan atlet.",
   scoring: "Rekod skor memanah mengikut jarak, set, end dan anak panah.",
   elimination: "Jadual rotate semua lawan semua, keputusan dan rekod perlawanan ER.",
   "er-ranking": "Leaderboard liga ER berdasarkan jumlah kemenangan atlet.",
@@ -1037,6 +1041,10 @@ function App() {
 
         {page === "jogging" && (
           <JoggingModule camps={camps} participants={participants} memberships={memberships} defaultCampId={selectedCampId} />
+        )}
+
+        {page === "assessment" && (
+          <CoachAssessment camps={camps} participants={participants} memberships={memberships} defaultCampId={selectedCampId} />
         )}
 
         {page === "program" && (
