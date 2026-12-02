@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "lookup") {
       const announcementNow = new Date().toISOString();
-      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult, scoreRowsResult, matchesResult, announcementsResult, joggingResult] = await Promise.all([
+      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult, scoreRowsResult, matchesResult, announcementsResult, joggingResult, scoringMeritResult] = await Promise.all([
         admin.from("training_sessions").select("id,session_title,session_date,start_time,status")
           .eq("camp_id", savedToken.camp_id).order("session_date", { ascending: true }).order("start_time", { ascending: true }),
         admin.from("attendance").select("session_id,marked_at")
@@ -142,9 +142,13 @@ Deno.serve(async (req: Request) => {
           .select("id,activity_date,distance_km,duration_seconds,status,participant_note,coach_note,submitted_at,reviewed_at")
           .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id)
           .order("submitted_at", { ascending: false }),
+        admin.from("participant_scoring_merit_reviews")
+          .select("id,session_id,distance_m,total_score,merit_points,status,reviewed_at")
+          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id)
+          .order("updated_at", { ascending: false }),
       ]);
       if (sessionsResult.error || attendanceResult.error || programResult.error || participantPhotoResult.error ||
-          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error || announcementsResult.error || joggingResult.error) {
+          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error || announcementsResult.error || joggingResult.error || scoringMeritResult.error) {
         return json({ error: "Maklumat peserta, jadual atau rekod latihan gagal dimuatkan." }, 500);
       }
       const rankingsResult = await admin.from("camp_participant_rankings")
@@ -228,6 +232,7 @@ Deno.serve(async (req: Request) => {
         rankings,
         announcements: announcementsResult.data ?? [],
         jogging_submissions: joggingResult.data ?? [],
+        scoring_merit_reviews: scoringMeritResult.data ?? [],
         merit_ledger: meritLedgerResult.data ?? [],
         merit_points: (meritLedgerResult.data ?? []).reduce((sum, item) => sum + Number(item.points ?? 0), 0),
         arrow_rule: {
