@@ -1,0 +1,58 @@
+/* KEM RECURVE KEDAH — sakura anime sports visual system */
+@import url("https://fonts.googleapis.com/css2?family=Nunito+Sans:wght@400;500;600;700;800;900&family=Outfit:wght@400;500;600;700;800&display=swap");
+:root {
+  font-family: "Nunito Sans", sans-serif;
+  color: #203b38;
+  background: #f4f8f6;
+  --forest: #14584f;
+  --muted: #738d88;
+  --line: #e3eeea;
+  --paper: #fff;
+}
+body { background: radial-gradient(circle at 92% 2%, rgba(255,214,225,.22), transparent 24rem), #f4f8f6; }
+.app-shell { grid-template-columns: 252px minmax(0,1fr); }
+.sidebar { background: linear-gradient(180deg,#14584f 0%,#10463f 100%); box-shadow: 8px 0 28px rgba(19,75,66,.08); }
+.brand-mark { border-color: rgba(255,255,255,.45); border-radius: 15px; background: rgba(255,255,255,.1); }
+.nav-link { border-radius: 12px; transition: background .22s ease, transform .22s ease; }
+.nav-link:hover { transform: translateX(3px); background: rgba(255,255,255,.12); }
+.nav-link.active { background: linear-gradient(100deg,rgba(255,255,255,.2),rgba(255,255,255,.08)); box-shadow: inset 3px 0 #ffd4df; }
+.main-panel { padding-top: 28px; }
+.topbar h1,.section-heading h2,.welcome-card h2,.login-art-copy h1 { font-family: Outfit,"Nunito Sans",sans-serif; }
+.welcome-card { min-height: 286px; border-radius: 24px; padding: 38px 42px; background: linear-gradient(112deg,#155c52 0%,#267e72 58%,#8abdb0 100%); box-shadow: 0 16px 36px rgba(31,111,98,.14); }
+.welcome-card::before,.welcome-card::after { content:"✿"; position:absolute; color:rgba(255,231,238,.75); font-size:46px; animation:sakura-drift 8s ease-in-out infinite; }
+.welcome-card::before { right:35%; top:18%; }
+.welcome-card::after { right:8%; top:70%; font-size:28px; animation-delay:-3s; }
+.welcome-tag { color:#d8f2e9; }
+.primary-link { border-radius:999px; padding:12px 19px; background:#fff0f3; color:#245e55; box-shadow:0 5px 14px rgba(0,0,0,.08); }
+.target-art { opacity:.38; right:10%; filter:drop-shadow(0 0 12px rgba(255,255,255,.22)); }
+.stat-card,.camp-list,.camp-card,.side-form-card,.detail-card,.attendance-panel,.table-wrap { border-radius:16px; box-shadow:0 7px 22px rgba(31,84,73,.045); border-color:#e4efeb; }
+.stat-card { transition:transform .22s ease,box-shadow .22s ease; }
+.stat-card:hover,.camp-card:hover { transform:translateY(-3px); box-shadow:0 12px 28px rgba(31,84,73,.09); }
+.stat-card strong { color:#17685d; }
+.primary-button { border-radius:999px; background:linear-gradient(110deg,#17685d,#278f80); box-shadow:0 5px 14px rgba(31,111,98,.17); }
+.secondary-button { border-radius:999px; }
+input,select { border-radius:10px; }
+input:focus,select:focus { border-color:#55a99b; box-shadow:0 0 0 3px rgba(85,169,155,.14); }
+.camp-row:hover { background:#f1faf7; }
+.camp-row-icon,.mini-avatar,.empty-icon { border-radius:12px; background:#e4f4ef; color:#24796c; }
+.login-art { background:linear-gradient(145deg,#14584f,#277e70); }
+.login-target { opacity:.32; }
+.setup-card { border-radius:20px; }
+button,.primary-link { transition:all .2s ease; }
+@keyframes sakura-drift { 0%,100%{transform:translate3d(0,0,0) rotate(0)} 50%{transform:translate3d(-12px,10px,0) rotate(12deg)} }
+@keyframes soft-rise { from{opacity:0;transform:translateY(9px)} to{opacity:1;transform:translateY(0)} }
+.main-panel > * { animation:soft-rise .35s ease both; }
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.01ms!important; animation-iteration-count:1!important; scroll-behavior:auto!important; transition-duration:.01ms!important; }
+}
+@media(max-width:760px) {
+  .app-shell { grid-template-columns:minmax(0,1fr); }
+  .sidebar { min-height:auto; }
+  .main-panel { padding:22px 16px 94px; }
+  .welcome-card { min-height:230px; padding:25px 23px; border-radius:20px; }
+  .welcome-card h2 { font-size:25px; max-width:260px; }
+  .target-art { width:190px;height:190px;right:-35px;opacity:.22; }
+  .stats-grid { gap:9px; }
+  .stat-card { padding:13px; }
+  .stat-card strong { font-size:23px; }
+}
