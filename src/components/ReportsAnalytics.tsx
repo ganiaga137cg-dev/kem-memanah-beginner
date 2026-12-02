@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { scoreDisplayName } from "../lib/participantNames";
 
 type CampOption = { id: string; camp_name: string; start_date: string; end_date: string | null };
 type RosterRow = { participant_id: string; registration_status: string };
-type ParticipantRow = { id: string; participant_code: string; full_name: string; gender: string | null; school_name: string | null };
+type ParticipantRow = { id: string; participant_code: string; full_name: string; nickname: string | null; gender: string | null; school_name: string | null };
 type SessionRow = { id: string; session_title: string; session_date: string; status: string };
 type AttendanceRow = { participant_id: string; session_id: string; attendance_status: string; marked_at: string };
 type ArrowRow = { participant_id: string; record_date: string; total_arrows: number; status: string };
@@ -17,7 +18,7 @@ type RankingRow = {
   er_set_points: number; rank_position: number | null;
 };
 type ParticipantReport = {
-  participant_id: string; participant_code: string; full_name: string; gender: string;
+  participant_id: string; participant_code: string; full_name: string; nickname: string | null; gender: string;
   school_name: string; attendance_present: number; attendance_late: number; attendance_absent: number;
   attendance_excused: number; verified_arrows: number; pending_arrow_days: number;
   verified_score: number; verified_ends: number; er_matches: number; er_wins: number; merit_points: number;
@@ -85,7 +86,7 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
       arrowResult, scoreResult, matchResult, meritResult, rankingResult,
     ] = await Promise.all([
       supabase.from("camp_participants").select("participant_id,registration_status").eq("camp_id", campId),
-      supabase.from("participants").select("id,participant_code,full_name,gender,school_name").order("full_name"),
+      supabase.from("participants").select("id,participant_code,full_name,nickname,gender,school_name").order("full_name"),
       supabase.from("training_sessions").select("id,session_title,session_date,status").eq("camp_id", campId).order("session_date"),
       supabase.from("attendance").select("participant_id,session_id,attendance_status,marked_at").eq("camp_id", campId),
       supabase.from("participant_daily_arrow_counts").select("participant_id,record_date,total_arrows,status").eq("camp_id", campId),
@@ -142,6 +143,7 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
         participant_id: id,
         participant_code: person?.participant_code ?? "",
         full_name: person?.full_name ?? "Peserta tidak ditemui",
+        nickname: person?.nickname ?? null,
         gender: person?.gender ?? "",
         school_name: person?.school_name ?? "",
         attendance_present: attendance.filter((item) => item.attendance_status === "hadir").length,
@@ -203,11 +205,11 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
 
   function exportParticipants() {
     const rows: unknown[][] = [
-      ["ID Pemanah", "Nama", "Jantina", "Sekolah", "Hadir", "Lewat", "Tidak hadir", "Bersebab",
+      ["ID Pemanah", "Nama panggilan", "Nama penuh", "Jantina", "Sekolah", "Hadir", "Lewat", "Tidak hadir", "Bersebab",
         "Anak panah disahkan", "Hari anak panah menunggu", "Skor Scorecard disahkan", "End disahkan",
         "Perlawanan ER selesai", "Kemenangan ER", "Mata merit"],
       ...reportRows.map((row) => [
-        row.participant_code, row.full_name, row.gender, row.school_name,
+        row.participant_code, row.nickname ?? "", row.full_name, row.gender, row.school_name,
         row.attendance_present, row.attendance_late, row.attendance_absent, row.attendance_excused,
         row.verified_arrows, row.pending_arrow_days, row.verified_score, row.verified_ends,
         row.er_matches, row.er_wins, row.merit_points,
@@ -313,7 +315,7 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
             {bestPerformers.length === 0 ? <p className="reports-empty">Belum ada rekod merit atau prestasi yang membolehkan kedudukan ditentukan.</p> : (
               <div className="reports-performer-list">
                 {bestPerformers.map((item) => <div key={item.participant_id}>
-                  <span>#{item.rank_position}</span><strong>{item.full_name}</strong><small>{item.participant_code}</small>
+                  <span>#{item.rank_position}</span><strong>{scoreDisplayName(item.full_name, participantById.get(item.participant_id)?.nickname)}</strong><small>{item.full_name}</small><small>{item.participant_code}</small>
                   <b>{item.merit_points > 0 ? "+" : ""}{item.merit_points} merit</b>
                 </div>)}
               </div>
@@ -327,7 +329,7 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
                 <thead><tr><th>PEMANAH</th><th>HADIR</th><th>LEWAT</th><th>ANAK PANAH</th><th>SKOR DISAHKAN</th><th>ER MENANG</th><th>MERIT</th></tr></thead>
                 <tbody>
                   {reportRows.map((row) => <tr key={row.participant_id}>
-                    <td><strong>{row.full_name}</strong><small className="table-subline">{row.participant_code}</small></td>
+                    <td><strong>{scoreDisplayName(row.full_name, participantById.get(row.participant_id)?.nickname)}</strong><small className="table-subline">{row.full_name}</small><small className="table-subline">{row.participant_code}</small></td>
                     <td>{row.attendance_present}</td><td>{row.attendance_late}</td>
                     <td>{formatNumber(row.verified_arrows)}</td><td>{formatNumber(row.verified_score)}<small className="table-subline">{row.verified_ends} end</small></td>
                     <td>{row.er_wins}/{row.er_matches}</td><td><strong>{row.merit_points > 0 ? "+" : ""}{row.merit_points}</strong></td>
