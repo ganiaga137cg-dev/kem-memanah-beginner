@@ -223,7 +223,7 @@ export default function EliminationRound({
     if (!campId && camps.length) setCampId(defaultCampId || camps[0].id);
   }, [campId, camps, defaultCampId]);
 
-effect  async function loadMatches() {
+async function loadMatches() {
     const requestId = ++loadRequestRef.current;
     if (!client || !campId) {
       setMatches([]);
