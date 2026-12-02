@@ -824,6 +824,7 @@ export type Database = {
           meal_fee_per_day?: number
           meal_required?: boolean
           notes?: string | null
+          nickname?: string | null
           participant_code?: string
           photo_path?: string | null
           previous_coach?: string | null
