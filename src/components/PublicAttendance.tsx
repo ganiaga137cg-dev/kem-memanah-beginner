@@ -58,6 +58,12 @@ type CampAnnouncement = {
   publish_at: string;
   expires_at: string | null;
 };
+function normalizedGender(value: string | null | undefined) {
+  const gender = (value ?? "").trim().toLowerCase();
+  if (["lelaki", "male", "m"].includes(gender)) return "lelaki";
+  if (["perempuan", "female", "f"].includes(gender)) return "perempuan";
+  return "other";
+}
 type ParticipantRanking = {
   participant_id: string;
   full_name: string;
@@ -1037,7 +1043,7 @@ export default function PublicAttendance({ token }: { token: string }) {
           const mine = data.rankings.find((item) => item.participant_id === data.participant.id);
           const minePosition = mine ? rankOf(mine) : null;
           const visible = data.rankings
-            .filter((item) => rankingCategory === "all" || item.gender === rankingCategory)
+            .filter((item) => rankingCategory === "all" || normalizedGender(item.gender) === rankingCategory)
             .sort((a, b) => (rankOf(a) ?? Number.MAX_SAFE_INTEGER) - (rankOf(b) ?? Number.MAX_SAFE_INTEGER) ||
               a.full_name.localeCompare(b.full_name, "ms-MY"));
           return <>
