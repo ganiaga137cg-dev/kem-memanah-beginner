@@ -1,0 +1,184 @@
+import { useEffect, useMemo, useState } from "react";
+import type { Tables } from "../types/database";
+import { supabase } from "../lib/supabase";
+
+type CampOption = { id: string; camp_name: string; start_date: string; end_date: string | null };
+type RankingRow = Tables<"camp_participant_rankings">;
+
+type RankingBoardProps = {
+  camps: CampOption[];
+  defaultCampId: string;
+};
+
+function formatPoints(value: number) {
+  return value > 0 ? `+${value}` : String(value);
+}
+
+export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps) {
+  const client = supabase;
+  const [campId, setCampId] = useState(defaultCampId);
+  const [rows, setRows] = useState<RankingRow[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [genderFilter, setGenderFilter] = useState("all");
+
+  const selectedCamp = camps.find((item) => item.id === campId);
+
+  useEffect(() => {
+    if (!campId && camps.length) setCampId(defaultCampId || camps[0].id);
+  }, [campId, camps, defaultCampId]);
+
+  useEffect(() => {
+    if (!client || !campId) {
+      setRows([]);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    setError("");
+    void client.from("camp_participant_rankings")
+      .select("*")
+      .eq("camp_id", campId)
+      .then(({ data, error: queryError }) => {
+        if (!active) return;
+        if (queryError) {
+          setRows([]);
+          setError(`Ranking tidak berjaya dimuatkan: ${queryError.message}`);
+        } else {
+          setRows((data ?? []) as RankingRow[]);
+        }
+        setLoading(false);
+      });
+    return () => { active = false; };
+  }, [client, campId]);
+
+  const sortedRows = useMemo(() => [...rows].sort((a, b) => {
+    if (a.rank_position === null && b.rank_position !== null) return 1;
+    if (b.rank_position === null && a.rank_position !== null) return -1;
+    return (a.rank_position ?? Number.MAX_SAFE_INTEGER) - (b.rank_position ?? Number.MAX_SAFE_INTEGER) ||
+      a.full_name.localeCompare(b.full_name);
+  }), [rows]);
+
+  const visibleRows = useMemo(() => sortedRows.filter((row) => {
+    const matchesSearch = [row.full_name, row.participant_code]
+      .some((value) => value.toLocaleLowerCase("ms-MY").includes(search.toLocaleLowerCase("ms-MY")));
+    const matchesGender = genderFilter === "all" || row.gender === genderFilter;
+    return matchesSearch && matchesGender;
+  }), [sortedRows, search, genderFilter]);
+
+  const rankedCount = rows.filter((row) => row.rank_position !== null).length;
+  const verifiedArrowCount = rows.reduce((sum, row) => sum + row.verified_arrow_count, 0);
+  const totalMerit = rows.reduce((sum, row) => sum + row.merit_points, 0);
+  const topThree = sortedRows.filter((row) => row.rank_position !== null).slice(0, 3);
+
+  return (
+    <section className="attendance-panel ranking-panel">
+      <div className="section-heading section-heading-top ranking-heading">
+        <div>
+          <div className="eyebrow">PRESTASI & MATA MERIT</div>
+          <h2>Ranking Keseluruhan</h2>
+        </div>
+        <button type="button" className="secondary-button ranking-refresh" disabled={loading || !campId}
+          onClick={() => {
+            if (!client || !campId) return;
+            setLoading(true);
+            setError("");
+            void client.from("camp_participant_rankings").select("*").eq("camp_id", campId)
+              .then(({ data, error: queryError }) => {
+                if (queryError) setError(`Ranking tidak berjaya dimuatkan: ${queryError.message}`);
+                else setRows((data ?? []) as RankingRow[]);
+                setLoading(false);
+              });
+          }}>
+          {loading ? "Memuatkan…" : "Muat semula"}
+        </button>
+      </div>
+
+      <p className="muted-copy ranking-intro">
+        Kedudukan dikira berdasarkan mata merit terkumpul. Jika seri, sistem membandingkan purata skor
+        anak panah yang disahkan, kadar kemenangan ER, jumlah kemenangan ER dan jumlah skor yang disahkan.
+      </p>
+
+      <div className="attendance-filters ranking-filters">
+        <label>Pilih kem
+          <select value={campId} onChange={(event) => setCampId(event.target.value)}>
+            <option value="">Pilih kem</option>
+            {camps.map((camp) => <option key={camp.id} value={camp.id}>{camp.camp_name}</option>)}
+          </select>
+        </label>
+        <label>Tapis kategori
+          <select value={genderFilter} onChange={(event) => setGenderFilter(event.target.value)}>
+            <option value="all">Semua pemanah</option>
+            <option value="lelaki">Lelaki</option>
+            <option value="perempuan">Perempuan</option>
+            <option value="tidak_dinyatakan">Tidak dinyatakan</option>
+          </select>
+        </label>
+        <label className="ranking-search-label">Cari pemanah
+          <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Nama atau ID pemanah…" />
+        </label>
+      </div>
+
+      {!selectedCamp ? (
+        <div className="empty-state"><strong>Pilih kem terlebih dahulu</strong><p>Senarai ranking akan dipaparkan mengikut kem.</p></div>
+      ) : (
+        <>
+          <div className="ranking-summary-grid">
+            <article><span>JUMLAH PESERTA AKTIF</span><strong>{rows.length}</strong><small>{selectedCamp.camp_name}</small></article>
+            <article><span>SUDAH ADA KEDUDUKAN</span><strong>{rankedCount}</strong><small>Rekod prestasi atau merit tersedia</small></article>
+            <article><span>MATA MERIT BERSIH</span><strong>{formatPoints(totalMerit)}</strong><small>Jumlah semua peserta</small></article>
+            <article><span>ANAK PANAH DISAHKAN</span><strong>{verifiedArrowCount.toLocaleString("ms-MY")}</strong><small>Skor Scorecard yang disahkan</small></article>
+          </div>
+
+          {topThree.length > 0 && (
+            <div className="ranking-podium" aria-label="Tiga kedudukan teratas">
+              {topThree.map((row) => (
+                <article className={`ranking-podium-card ranking-podium-${row.rank_position}`} key={row.participant_id}>
+                  <span>{row.rank_position === 1 ? "KEDUDUKAN 1" : row.rank_position === 2 ? "KEDUDUKAN 2" : "KEDUDUKAN 3"}</span>
+                  <strong>{row.full_name}</strong>
+                  <small>{row.participant_code}</small>
+                  <b>{formatPoints(row.merit_points)} mata merit</b>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {error && <div className="notice notice-error ranking-notice" role="status">{error}</div>}
+          {loading ? (
+            <div className="empty-state"><strong>Memuatkan ranking…</strong><p>Sedang mengira mata merit dan prestasi peserta.</p></div>
+          ) : rows.length === 0 ? (
+            <div className="empty-state"><strong>Tiada peserta aktif</strong><p>Tiada peserta aktif didaftarkan dalam kem ini.</p></div>
+          ) : (
+            <div className="table-wrap ranking-table-wrap">
+              <table className="data-table ranking-table">
+                <thead><tr>
+                  <th>KEDUDUKAN</th><th>PEMANAH</th><th>MATA MERIT</th>
+                  <th>PURATA / ANAK PANAH</th><th>SCORECARD</th><th>ER MENANG</th>
+                </tr></thead>
+                <tbody>
+                  {visibleRows.map((row) => {
+                    const hasRecord = row.rank_position !== null;
+                    return <tr key={row.participant_id}>
+                      <td>{hasRecord ? <span className={row.rank_position! <= 3 ? "ranking-position ranking-position-top" : "ranking-position"}>#{row.rank_position}</span> : <span className="ranking-unranked">—</span>}</td>
+                      <td><strong>{row.full_name}</strong><small className="table-subline">{row.participant_code}</small></td>
+                      <td><strong className={row.merit_points < 0 ? "ranking-negative" : "ranking-points"}>{formatPoints(row.merit_points)}</strong></td>
+                      <td>{row.average_arrow_score === null ? "—" : <strong>{Number(row.average_arrow_score).toFixed(2)} / 10</strong>}</td>
+                      <td><strong>{row.verified_score_total}</strong><small className="table-subline">{row.verified_end_count} end · {row.verified_arrow_count} anak panah</small></td>
+                      <td><strong>{row.er_wins} / {row.er_matches_played}</strong><small className="table-subline">{row.er_win_rate === null ? "Belum bertanding" : `${Number(row.er_win_rate).toFixed(1)}% menang`}</small></td>
+                    </tr>;
+                  })}
+                  {visibleRows.length === 0 && <tr><td colSpan={6} className="ranking-no-results">Tiada pemanah sepadan dengan carian atau kategori.</td></tr>}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <div className="ranking-method-note">
+            <strong>Kaedah pengiraan</strong>
+            <p>Mata merit mengambil jumlah semua rekod dalam lejar merit, termasuk ganjaran, penalti dan pelarasan. Scorecard hanya dikira selepas disahkan jurulatih. ER hanya dikira selepas perlawanan selesai; slot BYE tidak dikira sebagai perlawanan. Rekod yang belum ada markah tidak diberi kedudukan.</p>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
