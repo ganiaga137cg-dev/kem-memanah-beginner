@@ -677,9 +677,14 @@ Deno.serve(async (req: Request) => {
       .eq("session_id", sessionId).eq("participant_id", savedToken.participant_id).maybeSingle();
     if (existing) return json({ already_confirmed: true, marked_at: existing.marked_at });
 
+    const localClock = getLocalClock(config.timezone);
+    const sessionStartMinutes = parseTime(targetSession.start_time);
+    const attendanceStatus = sessionStartMinutes !== null && localClock.minutes > sessionStartMinutes
+      ? "lewat"
+      : "hadir";
     const { data: inserted, error: insertError } = await admin.from("attendance").insert({
       camp_id: savedToken.camp_id, session_id: sessionId, participant_id: savedToken.participant_id,
-      attendance_status: "hadir", marked_by: null,
+      attendance_status: attendanceStatus, marked_by: null,
     }).select("marked_at").single();
     if (insertError) {
       if (insertError.code === "23505") {
