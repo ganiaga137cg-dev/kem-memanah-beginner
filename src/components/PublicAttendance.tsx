@@ -97,7 +97,7 @@ function formatPoints(value: number) {
 }
 
 function formatERStageName(value: string) {
-  const match = value.match(/^Round Robin - Pusingan\s+(\\d+)$/i);
+  const match = value.match(/^Round Robin - Pusingan\s+(\d+)$/i);
   return match ? `Pusingan ${Number(match[1])}` : value;
 }
 
