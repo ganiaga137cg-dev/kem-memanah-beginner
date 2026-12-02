@@ -273,6 +273,23 @@ where attendance_status in ('tidak_hadir', 'bersebab')
 on conflict (camp_id, participant_id, event_type, source_key)
 do update set points = excluded.points, note = excluded.note;
 
+drop policy if exists "Enabled staff manage camp merit rules" on public.camp_merit_rules;
+drop policy if exists "Staff read camp merit rules" on public.camp_merit_rules;
+create policy "Staff read camp merit rules"
+  on public.camp_merit_rules for select to authenticated
+  using (private.can_manage_merit());
+drop policy if exists "Admins manage camp merit rules" on public.camp_merit_rules;
+create policy "Admins manage camp merit rules"
+  on public.camp_merit_rules for all to authenticated
+  using (private.is_kem_admin())
+  with check (private.is_kem_admin());
+
+drop policy if exists "Enabled staff manage arrow counts" on public.participant_daily_arrow_counts;
+create policy "Enabled staff manage arrow counts"
+  on public.participant_daily_arrow_counts for all to authenticated
+  using (private.can_manage_merit())
+  with check (private.can_manage_merit());
+
 -- Arrow-count merit is awarded only after coach verification and reaching 250 arrows.
 create or replace function public.sync_arrow_count_merit()
 returns trigger
@@ -814,5 +831,8 @@ select
   case when gender = 'perempuan' and not (merit_event_count = 0 and verified_arrow_count = 0 and er_matches_played = 0)
     then category_rank else null::integer end as rank_female
 from ranked;
+
+revoke all on public.camp_participant_rankings from anon;
+grant select on public.camp_participant_rankings to authenticated, service_role;
 
 commit;
