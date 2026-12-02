@@ -706,10 +706,10 @@ begin
     ), '[]'::jsonb)
   ) into v_snapshot;
 
-  insert into public.camp_final_merit_reports
+  insert into public.camp_final_merit_reports as inserted_report
     (camp_id, version_number, snapshot, generated_by)
   values (p_camp_id, v_version, v_snapshot, (select auth.uid()))
-  returning id, generated_at
+  returning inserted_report.id, inserted_report.generated_at
   into v_report_id, v_generated_at;
 
   return query select v_report_id, v_version, v_generated_at;
