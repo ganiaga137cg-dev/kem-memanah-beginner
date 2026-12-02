@@ -1,0 +1,77 @@
+.scoring-panel { padding: 23px; }
+.scoring-heading { align-items: center; }
+.scoring-heading-actions { display: flex; align-items: center; gap: 14px; }
+.scoring-action-button { white-space: nowrap; }
+.scoring-intro { line-height: 1.65; }
+.scoring-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); max-width: none; }
+.scoring-athlete-banner { display: flex; justify-content: space-between; align-items: center; gap: 18px; margin: 4px 0 17px; padding: 16px 18px; border: 1px solid #e4ebe2; border-radius: 9px; background: #f7f9f6; }
+.scoring-athlete-banner > div { display: grid; gap: 5px; }
+.scoring-athlete-banner strong { color: #294537; font: 800 16px Manrope, sans-serif; }
+.scoring-athlete-banner small, .scoring-session-meta span { color: #829087; font-size: 10px; }
+.scoring-session-meta { text-align: right; }
+.scoring-session-meta strong { font-size: 12px; }
+.scoring-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; margin: 13px 0; }
+.scoring-summary-card { min-width: 0; padding: 13px 15px; border: 1px solid #e7ece6; border-radius: 8px; background: #fff; }
+.scoring-summary-card span { display: block; color: #849188; font-size: 8px; font-weight: 700; letter-spacing: 1px; }
+.scoring-summary-card strong { display: block; margin: 6px 0 3px; color: #254637; font: 800 24px Manrope, sans-serif; }
+.scoring-summary-card small { display: block; color: #89958c; font-size: 9px; line-height: 1.45; }
+.scoring-set-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin: 13px 0 17px; }
+.scoring-set-summary > div { display: flex; align-items: center; gap: 9px; padding: 10px 12px; border-radius: 7px; background: #edf3eb; }
+.scoring-set-summary span { color: #58735f; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
+.scoring-set-summary strong { color: #294c38; font: 800 16px Manrope, sans-serif; }
+.scoring-set-summary small { margin-left: auto; color: #809083; font-size: 9px; }
+.scoring-notice { margin: 0 0 13px; }
+.scoring-table-wrap { overflow-x: auto; }
+.scoring-table { min-width: 990px; table-layout: fixed; }
+.scoring-table th, .scoring-table td { text-align: center; padding: 8px 7px; }
+.scoring-table thead tr:first-child th { padding-top: 11px; padding-bottom: 9px; }
+.scoring-table .scoring-arrow-head th { padding-top: 5px; padding-bottom: 7px; color: #a1aaa3; font-size: 8px; }
+.scoring-table th:first-child, .scoring-table td:first-child { width: 54px; }
+.scoring-table th:nth-child(2), .scoring-table td:nth-child(2) { width: 54px; }
+.scoring-table td { height: 51px; }
+.scoring-table tbody tr:nth-child(6n + 1) td { border-top: 2px solid #dce6dc; }
+.scoring-table tfoot th { padding: 11px 8px; color: #52695a; background: #f0f5ef; border-top: 1px solid #dce6dc; }
+.score-arrow-input { width: 54px; height: 35px; min-width: 0; padding: 6px 4px; border-color: #dfe7de; text-align: center; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.score-arrow-input::-webkit-inner-spin-button, .score-arrow-input::-webkit-outer-spin-button { opacity: 1; }
+.score-arrow-input:disabled { color: #506a56; background: #f1f5ef; opacity: 1; }
+.scoring-set-chip { display: inline-grid; width: 24px; height: 24px; place-items: center; border-radius: 7px; background: #eaf1e8; color: #42634a; font-weight: 800; }
+.scoring-end-total { display: inline-block !important; min-width: 28px; color: #294d39 !important; font: 800 13px Manrope, sans-serif !important; font-variant-numeric: tabular-nums; }
+.scoring-status-cell { min-width: 150px; }
+.scoring-row-actions { display: grid; justify-items: center; gap: 5px; }
+.scoring-saved-label, .scoring-empty-label, .scoring-unsaved-label { color: #859289; font-size: 9px; white-space: nowrap; }
+.scoring-verified-label { color: #4e7856; font-size: 9px; font-weight: 700; white-space: nowrap; }
+.scoring-verify-button { padding: 6px 10px; font-size: 9px; }
+.scoring-verified-row { background: #f7faf6; }
+.scoring-verified-row td { color: #718174; }
+.scoring-footer-actions { display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-top: 16px; }
+.scoring-footer-actions p { margin: 0; color: #859188; font-size: 10px; line-height: 1.55; }
+.scoring-footer-actions .primary-button { white-space: nowrap; }
+.scoring-empty { margin-top: 12px; }
+@media (max-width: 1050px) {
+  .scoring-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scoring-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 650px) {
+  .scoring-panel { padding: 16px; }
+  .scoring-heading { align-items: flex-start; flex-direction: column; }
+  .scoring-heading-actions { flex-wrap: wrap; }
+  .scoring-filters { grid-template-columns: 1fr; }
+  .scoring-athlete-banner { align-items: flex-start; flex-direction: column; }
+  .scoring-session-meta { text-align: left; }
+  .scoring-set-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .scoring-footer-actions { align-items: stretch; flex-direction: column; }
+  .scoring-footer-actions .primary-button { width: 100%; }
+}
+@media print {
+  @page { size: landscape; margin: 10mm; }
+  body * { visibility: hidden !important; }
+  .scoring-panel, .scoring-panel * { visibility: visible !important; }
+  .scoring-panel { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; padding: 0 !important; border: 0 !important; }
+  .scoring-heading-actions, .scoring-filters, .scoring-footer-actions, .scoring-row-actions button, .scoring-action-button, .scoring-notice { display: none !important; }
+  .scoring-table { min-width: 0 !important; font-size: 8px !important; }
+  .scoring-table th, .scoring-table td { padding: 3px 4px !important; height: auto !important; }
+  .score-arrow-input { width: 35px !important; height: 24px !important; padding: 2px !important; border: 0 !important; background: transparent !important; color: #111 !important; }
+  .scoring-summary-grid { grid-template-columns: repeat(4, 1fr) !important; }
+  .scoring-set-summary { grid-template-columns: repeat(4, 1fr) !important; }
+  .scoring-athlete-banner { padding: 7px 10px !important; }
+}
