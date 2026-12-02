@@ -63,6 +63,7 @@ export default function MeritManagement({
   const [ledger, setLedger] = useState<MeritRow[]>([]);
   const [jogging, setJogging] = useState<JoggingRow[]>([]);
   const [reports, setReports] = useState<ReportRow[]>([]);
+  const [selectedReportId, setSelectedReportId] = useState("");
   const [staff, setStaff] = useState<StaffProfile[]>([]);
   const [category, setCategory] = useState<"all" | "lelaki" | "perempuan">("all");
   const [participantId, setParticipantId] = useState("");
@@ -116,7 +117,9 @@ export default function MeritManagement({
     if (reportResult.error && reportResult.error.code !== "42501") {
       setError((current) => current || `Laporan akhir tidak dapat dimuatkan: ${reportResult.error.message}`);
     }
-    setReports((reportResult.data ?? []) as ReportRow[]);
+    const reportRows = (reportResult.data ?? []) as ReportRow[];
+    setReports(reportRows);
+    setSelectedReportId((current) => current || reportRows[0]?.id || "");
     setLoading(false);
   }
 
@@ -142,6 +145,13 @@ export default function MeritManagement({
   const participantById = useMemo(() => new Map(participants.map((item) => [item.id, item])), [participants]);
   const totalMerit = rankings.reduce((sum, item) => sum + Number(item.merit_points ?? 0), 0);
   const pendingJogging = jogging.filter((item) => item.status === "pending");
+  const selectedReport = reports.find((report) => report.id === selectedReportId) ?? reports[0] ?? null;
+  const reportSnapshot = selectedReport?.snapshot as {
+    camp?: { camp_name?: string };
+    overall?: RankingRow[];
+    male?: RankingRow[];
+    female?: RankingRow[];
+  } | undefined;
   const visibleRankings = useMemo(() => rankings
     .filter((item) => category === "all" || item.gender === category)
     .sort((a, b) => {
@@ -258,6 +268,20 @@ export default function MeritManagement({
     }
     setMessage("Laporan akhir berjaya dijana. Versi baharu disimpan bersama sejarah versi terdahulu.");
     await loadData();
+  }
+
+  function exportFinalReport() {
+    if (!reportSnapshot) return;
+    const sections: Array<[string, RankingRow[], (row: RankingRow) => number | null]> = [
+      ["Keseluruhan", reportSnapshot.overall ?? [], (row) => row.rank_position],
+      ["Lelaki", reportSnapshot.male ?? [], (row) => row.rank_male],
+      ["Perempuan", reportSnapshot.female ?? [], (row) => row.rank_female],
+    ];
+    const rows: unknown[][] = [["Kategori", "Kedudukan", "ID Atlet", "Nama", "Jumlah Merit"]];
+    for (const [label, items, rankOf] of sections) {
+      for (const item of items) rows.push([label, rankOf(item), item.participant_code, item.full_name, item.merit_points]);
+    }
+    downloadCsv(`laporan-akhir-${reportSnapshot.camp?.camp_name ?? selectedCamp?.camp_name ?? "kem"}-v${selectedReport?.version_number ?? 1}.csv`, rows);
   }
 
   function exportRanking() {
@@ -403,12 +427,44 @@ export default function MeritManagement({
           <p className="muted-copy">Laporan akhir hanya boleh dijana oleh Admin selepas KEM ditamatkan. Setiap penjanaan menghasilkan versi baharu dan mengekalkan versi terdahulu.</p>
           {selectedCamp?.status !== "completed" && <p className="module-note">Tamatkan status KEM terlebih dahulu untuk mengaktifkan penjanaan laporan.</p>}
           {reports.length === 0 ? <div className="empty-state"><strong>Belum ada laporan akhir</strong><p>Admin boleh menjana laporan selepas KEM tamat.</p></div> : (
-            <div className="merit-report-list">{reports.map((report) => (
-              <article key={report.id}>
-                <div><strong>Versi {report.version_number}</strong><small>Dijana pada {dateLabel(report.generated_at)}</small></div>
-                <button type="button" className="secondary-button" onClick={() => window.print()}>Cetak / Simpan PDF</button>
-              </article>
-            ))}</div>
+            <>
+              <div className="merit-report-list">{reports.map((report) => (
+                <article key={report.id}>
+                  <div><strong>Versi {report.version_number}</strong><small>Dijana pada {dateLabel(report.generated_at)}</small></div>
+                  <button type="button" className="secondary-button" onClick={() => setSelectedReportId(report.id)}>
+                    {selectedReport?.id === report.id ? "Laporan dipilih" : "Lihat laporan"}
+                  </button>
+                </article>
+              ))}</div>
+              {selectedReport && reportSnapshot && (
+                <div className="merit-report-preview">
+                  <div className="merit-card-heading">
+                    <div><h4>{reportSnapshot.camp?.camp_name ?? selectedCamp?.camp_name} · Versi {selectedReport.version_number}</h4><small>Dijana {dateLabel(selectedReport.generated_at)}</small></div>
+                    <div className="merit-review-actions">
+                      <button type="button" className="secondary-button" onClick={exportFinalReport}>Eksport CSV</button>
+                      <button type="button" className="secondary-button" onClick={() => window.print()}>Cetak / Simpan PDF</button>
+                    </div>
+                  </div>
+                  {([
+                    ["Ranking keseluruhan", reportSnapshot.overall ?? [], (row: RankingRow) => row.rank_position],
+                    ["Ranking lelaki", reportSnapshot.male ?? [], (row: RankingRow) => row.rank_male],
+                    ["Ranking perempuan", reportSnapshot.female ?? [], (row: RankingRow) => row.rank_female],
+                  ] as const).map(([heading, items, rankOf]) => (
+                    <div className="merit-report-section" key={heading}>
+                      <h4>{heading}</h4>
+                      <div className="table-wrap"><table className="data-table">
+                        <thead><tr><th>KEDUDUKAN</th><th>ATLET</th><th>JUMLAH MERIT</th><th>SKOR DISAHKAN</th><th>ER MENANG</th></tr></thead>
+                        <tbody>{items.map((item) => <tr key={item.participant_id}>
+                          <td>#{rankOf(item) ?? "—"}</td>
+                          <td>{item.full_name}<small className="table-subline">{item.participant_code}</small></td>
+                          <td>{pointsLabel(item.merit_points)}</td><td>{item.verified_score_total}</td><td>{item.er_wins}/{item.er_matches_played}</td>
+                        </tr>)}</tbody>
+                      </table></div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </section>
       )}
