@@ -101,6 +101,10 @@ function endDescription(end: ERMatchEnd) {
   return end.is_shoot_off ? `Shoot-off ${end.end_number - 5}` : `End ${end.end_number}`;
 }
 
+function formatArrowScores(value: Json) {
+  return Array.isArray(value) ? value.map((item) => String(item)).join(" · ") : "—";
+}
+
 export default function EliminationRound({
   camps,
   participants,
@@ -579,6 +583,12 @@ export default function EliminationRound({
                               <em>{end.is_shoot_off
                                 ? end.winner_side === "a" ? "A menang" : end.winner_side === "b" ? "B menang" : "Seri · perlu shoot-off lagi"
                                 : `Mata set ${end.set_points_a}–${end.set_points_b}`}</em>
+                              <div className="elimination-end-arrow-details">
+                                <span>A: {formatArrowScores(end.arrow_scores_a)} = <strong>{end.total_score_a}</strong></span>
+                                <span>B: {formatArrowScores(end.arrow_scores_b)} = <strong>{end.total_score_b}</strong></span>
+                              </div>
+                              {end.is_shoot_off && (end.shoot_off_distance_a_mm !== null || end.shoot_off_distance_b_mm !== null) &&
+                                <small className="elimination-shoot-distances">Jarak pusat: A {end.shoot_off_distance_a_mm ?? "—"} mm · B {end.shoot_off_distance_b_mm ?? "—"} mm</small>}
                             </div>
                           ))}
                         </div>
