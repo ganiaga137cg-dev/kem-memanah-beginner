@@ -775,3 +775,25 @@ button.program-action:hover { color: #173c30; }
   .ranking-podium-card > b { grid-column:2; grid-row:1 / span 3; }
   .ranking-summary-grid article { padding:11px; }
 }
+
+.public-ranking-mine { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:4px 12px; margin:14px 0; padding:13px 15px; border:1px solid #dbe7da; border-radius:9px; background:#f2f7f1; }
+.public-ranking-mine > span { color:#7a8b7e; font-size:8px; font-weight:800; letter-spacing:.08em; }
+.public-ranking-mine > strong { grid-column:2; grid-row:1 / span 2; color:#2e5c3d; font:800 22px Manrope,sans-serif; }
+.public-ranking-mine > small { color:#66806d; font-size:9px; }
+.public-ranking-list { display:grid; gap:7px; margin:14px 0; }
+.public-ranking-item { display:grid; grid-template-columns:42px minmax(0,1.5fr) minmax(62px,.8fr) minmax(65px,.8fr) minmax(58px,.7fr); align-items:center; gap:8px; padding:10px; border:1px solid #e6ece4; border-radius:8px; background:#fff; }
+.public-ranking-item-mine { border-color:#bcd3bd; background:#f6faf5; }
+.public-ranking-position { display:grid; place-items:center; min-height:30px; border-radius:7px; background:#f0f4ef; color:#49634f; font:800 11px Manrope,sans-serif; }
+.public-ranking-item-mine .public-ranking-position { background:#e4f0e4; color:#2e6940; }
+.public-ranking-person,.public-ranking-merit,.public-ranking-performance,.public-ranking-er { display:grid; gap:3px; min-width:0; }
+.public-ranking-person strong { overflow:hidden; color:#354f3d; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+.public-ranking-person small,.public-ranking-merit small,.public-ranking-performance small,.public-ranking-er small { color:#8a968e; font-size:8px; }
+.public-ranking-merit strong,.public-ranking-performance strong,.public-ranking-er strong { color:#3b5a43; font:800 11px Manrope,sans-serif; font-variant-numeric:tabular-nums; }
+@media(max-width:520px) {
+  .public-ranking-item { grid-template-columns:36px minmax(0,1fr) minmax(58px,.7fr); gap:7px; }
+  .public-ranking-performance,.public-ranking-er { grid-column:2 / span 1; }
+  .public-ranking-merit { grid-column:3; grid-row:1; }
+  .public-ranking-performance { grid-row:2; }
+  .public-ranking-er { grid-column:3; grid-row:2; }
+  .public-ranking-person strong { font-size:9px; }
+}
