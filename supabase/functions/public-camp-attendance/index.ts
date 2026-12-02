@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
     if (!token || token.length < 32 || token.length > 128) {
       return json({ error: "QR tidak sah. Sila imbas kad QR peserta yang betul." }, 400);
     }
-    if (!["lookup", "checkin", "upload_photo", "arrow_submit", "score_submit", "er_submit"].includes(String(action))) {
+    if (!["lookup", "checkin", "upload_photo", "arrow_submit", "score_submit", "er_submit", "jogging_submit"].includes(String(action))) {
       return json({ error: "Tindakan tidak disokong." }, 400);
     }
     const identity = await getParticipantByToken(token);
@@ -103,7 +103,7 @@ Deno.serve(async (req: Request) => {
 
     if (action === "lookup") {
       const announcementNow = new Date().toISOString();
-      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult, scoreRowsResult, matchesResult, announcementsResult] = await Promise.all([
+      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult, scoreRowsResult, matchesResult, announcementsResult, joggingResult] = await Promise.all([
         admin.from("training_sessions").select("id,session_title,session_date,start_time,status")
           .eq("camp_id", savedToken.camp_id).order("session_date", { ascending: true }).order("start_time", { ascending: true }),
         admin.from("attendance").select("session_id,marked_at")
@@ -115,8 +115,9 @@ Deno.serve(async (req: Request) => {
           .select("id,record_date,total_arrows,status,participant_note,coach_note,submitted_at,reviewed_at")
           .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id)
           .order("record_date", { ascending: true }),
-        admin.from("participant_merit_ledger").select("points")
-          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id),
+        admin.from("participant_merit_ledger").select("event_type,points,note,created_at")
+          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id)
+          .order("created_at", { ascending: false }),
         admin.from("camp_merit_rules").select("daily_arrow_target,arrows_target_points,arrows_below_points")
           .eq("camp_id", savedToken.camp_id).maybeSingle(),
         admin.from("scoring_ends")
@@ -137,13 +138,17 @@ Deno.serve(async (req: Request) => {
           .or("expires_at.is.null,expires_at.gt." + announcementNow)
           .order("publish_at", { ascending: false })
           .limit(20),
+        admin.from("participant_jogging_submissions")
+          .select("id,activity_date,distance_km,duration_seconds,status,participant_note,coach_note,submitted_at,reviewed_at")
+          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id)
+          .order("submitted_at", { ascending: false }),
       ]);
       if (sessionsResult.error || attendanceResult.error || programResult.error || participantPhotoResult.error ||
-          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error || announcementsResult.error) {
+          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error || announcementsResult.error || joggingResult.error) {
         return json({ error: "Maklumat peserta, jadual atau rekod latihan gagal dimuatkan." }, 500);
       }
       const rankingsResult = await admin.from("camp_participant_rankings")
-        .select("participant_id,participant_code,full_name,gender,merit_points,verified_end_count,verified_arrow_count,verified_score_total,average_arrow_score,er_matches_played,er_wins,er_win_rate,er_set_points,rank_position")
+        .select("participant_id,participant_code,full_name,gender,rank_position,rank_male,rank_female")
         .eq("camp_id", savedToken.camp_id)
         .order("rank_position", { ascending: true, nullsFirst: false });
       if (rankingsResult.error) {
@@ -222,15 +227,94 @@ Deno.serve(async (req: Request) => {
         er_opponents: opponents,
         rankings,
         announcements: announcementsResult.data ?? [],
+        jogging_submissions: joggingResult.data ?? [],
+        merit_ledger: meritLedgerResult.data ?? [],
         merit_points: (meritLedgerResult.data ?? []).reduce((sum, item) => sum + Number(item.points ?? 0), 0),
         arrow_rule: {
           daily_arrow_target: meritRulesResult.data?.daily_arrow_target ?? 250,
           arrows_target_points: meritRulesResult.data?.arrows_target_points ?? 1,
-          arrows_below_points: meritRulesResult.data?.arrows_below_points ?? -1,
+          arrows_below_points: 0,
         },
       });
     }
 
+
+    if (action === "jogging_submit") {
+      const distanceKm = Number(body?.distance_km);
+      const durationSeconds = Number(body?.duration_seconds);
+      const participantNote = typeof body?.participant_note === "string" ? body.participant_note.trim() : "";
+      if (![2.5, 4.8].includes(distanceKm) ||
+          !Number.isInteger(durationSeconds) || durationSeconds < 1 || durationSeconds > 86400 ||
+          participantNote.length > 500) {
+        return json({ error: "Pilih jarak 2.5 km atau 4.8 km dan masukkan masa yang sah." }, 400);
+      }
+
+      const localDate = getLocalClock(config.timezone).date;
+      const campEndDate = camp.end_date ?? camp.start_date;
+      if (localDate < camp.start_date || localDate > campEndDate) {
+        return json({ error: "Rekod jogging hanya boleh dihantar dalam tempoh KEM." }, 409);
+      }
+
+      const { data: existingJogging, error: existingJoggingError } = await admin
+        .from("participant_jogging_submissions")
+        .select("id,status")
+        .eq("camp_id", savedToken.camp_id)
+        .eq("participant_id", savedToken.participant_id)
+        .eq("activity_date", localDate)
+        .eq("distance_km", distanceKm)
+        .maybeSingle();
+      if (existingJoggingError) {
+        console.error("Jogging lookup failed:", existingJoggingError.message);
+        return json({ error: "Rekod jogging tidak dapat disemak." }, 500);
+      }
+      if (existingJogging?.status === "approved") {
+        return json({ error: "Rekod jogging untuk jarak ini telah disahkan dan tidak boleh dihantar semula." }, 409);
+      }
+
+      const joggingValues = {
+        duration_seconds: durationSeconds,
+        participant_note: participantNote || null,
+        status: "pending",
+        coach_note: null,
+        reviewed_by: null,
+        reviewed_at: null,
+        submitted_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      let savedJogging: Record<string, unknown> | null = null;
+      if (existingJogging?.id) {
+        const { data: updatedJogging, error: updateJoggingError } = await admin
+          .from("participant_jogging_submissions").update(joggingValues)
+          .eq("id", existingJogging.id).in("status", ["pending", "rejected"])
+          .select("id,activity_date,distance_km,duration_seconds,status,participant_note,coach_note,submitted_at,reviewed_at")
+          .maybeSingle();
+        if (updateJoggingError || !updatedJogging) {
+          return json({ error: "Rekod jogging telah berubah. Muat semula dan cuba semula." }, 409);
+        }
+        savedJogging = updatedJogging;
+      } else {
+        const { data: insertedJogging, error: insertJoggingError } = await admin
+          .from("participant_jogging_submissions")
+          .insert({
+            camp_id: savedToken.camp_id,
+            participant_id: savedToken.participant_id,
+            activity_date: localDate,
+            distance_km: distanceKm,
+            ...joggingValues,
+          })
+          .select("id,activity_date,distance_km,duration_seconds,status,participant_note,coach_note,submitted_at,reviewed_at")
+          .maybeSingle();
+        if (insertJoggingError?.code === "23505") {
+          return json({ error: "Rekod jogging untuk jarak ini sudah dihantar hari ini." }, 409);
+        }
+        if (insertJoggingError || !insertedJogging) {
+          console.error("Jogging submit failed:", insertJoggingError?.message);
+          return json({ error: "Rekod jogging tidak berjaya dihantar." }, 500);
+        }
+        savedJogging = insertedJogging;
+      }
+      return json({ submitted: true, record: savedJogging });
+    }
 
     if (action === "upload_photo") {
       const photo = form?.get("photo");
