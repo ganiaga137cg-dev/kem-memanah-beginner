@@ -1105,12 +1105,12 @@ function App() {
           />
         )}
 
-        {page === "ranking" && (
-          <RankingBoard camps={camps} defaultCampId={selectedCampId} />
+        {page === "ranking" && session?.user && (
+          <RankingBoard camps={camps} defaultCampId={selectedCampId} currentUserId={session.user.id} />
         )}
 
-        {page === "reports" && (
-          <ReportsAnalytics camps={camps} defaultCampId={selectedCampId} />
+        {page === "reports" && session?.user && (
+          <ReportsAnalytics camps={camps} defaultCampId={selectedCampId} currentUserId={session.user.id} />
         )}
 
         {page === "announcements" && (
