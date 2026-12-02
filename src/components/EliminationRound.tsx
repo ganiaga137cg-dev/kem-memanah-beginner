@@ -43,6 +43,7 @@ type EliminationProps = {
   participants: ParticipantOption[];
   memberships: MembershipOption[];
   defaultCampId: string;
+  view?: "dashboard" | "ranking";
 };
 type EndDraft = {
   a: string[];
@@ -51,13 +52,16 @@ type EndDraft = {
   distanceB: string;
 };
 type NextEnd = { endNumber: number; isShootOff: boolean };
-const STAGES = [
-  "Pusingan 16",
-  "Suku Akhir",
-  "Separuh Akhir",
-  "Penentuan Tempat Ketiga",
-  "Final",
-];
+const ROUND_ROBIN_PREFIX = "Round Robin - Pusingan";
+
+function isRoundRobinStage(stageName: string) {
+  return stageName.startsWith(ROUND_ROBIN_PREFIX);
+}
+
+function getRoundNumber(stageName: string) {
+  const match = stageName.match(/Pusingan\s+(\d+)/i);
+  return match ? Number(match[1]) : Number.MAX_SAFE_INTEGER;
+}
 const STATUS_LABELS: Record<ERMatchStatus, string> = {
   scheduled: "Dijadualkan",
   in_progress: "Sedang berlangsung",
@@ -67,11 +71,9 @@ const STATUS_LABELS: Record<ERMatchStatus, string> = {
 };
 
 function matchOrder(a: ERMatch, b: ERMatch) {
-  const stageA = STAGES.indexOf(a.stage_name);
-  const stageB = STAGES.indexOf(b.stage_name);
-  const priorityA = stageA < 0 ? STAGES.length : stageA;
-  const priorityB = stageB < 0 ? STAGES.length : stageB;
-  return priorityA - priorityB || a.stage_name.localeCompare(b.stage_name) || a.match_number - b.match_number;
+  return getRoundNumber(a.stage_name) - getRoundNumber(b.stage_name) ||
+    a.match_number - b.match_number ||
+    a.stage_name.localeCompare(b.stage_name);
 }
 
 function getWinnerLabel(match: ERMatch, byId: Map<string, ParticipantOption>) {
@@ -80,7 +82,10 @@ function getWinnerLabel(match: ERMatch, byId: Map<string, ParticipantOption>) {
 }
 
 function stageGroupLabel(stage: string) {
-  return stage.toLocaleUpperCase("ms-MY");
+  const round = getRoundNumber(stage);
+  return Number.isFinite(round) && round !== Number.MAX_SAFE_INTEGER
+    ? `PUSINGAN ${round}`
+    : stage.toLocaleUpperCase("ms-MY");
 }
 
 function draftKey(matchId: string, endNumber: number) {
@@ -110,6 +115,7 @@ export default function EliminationRound({
   participants,
   memberships,
   defaultCampId,
+  view = "dashboard",
 }: EliminationProps) {
   const client = supabase;
   const [campId, setCampId] = useState(defaultCampId);
@@ -122,14 +128,8 @@ export default function EliminationRound({
   const [message, setMessage] = useState("");
   const [messageIsError, setMessageIsError] = useState(false);
   const [stageFilter, setStageFilter] = useState("all");
-  const loadRequestRef = useRef(0);
-
-  const [stageName, setStageName] = useState(STAGES[0]);
-  const [matchNumber, setMatchNumber] = useState("1");
-  const [participantAId, setParticipantAId] = useState("");
-  const [participantBId, setParticipantBId] = useState("");
-  const [isBye, setIsBye] = useState(false);
   const [venue, setVenue] = useState("");
+  const loadRequestRef = useRef(0);
 
   const roster = useMemo(() => {
     const activeIds = new Set(
@@ -147,10 +147,14 @@ export default function EliminationRound({
     [participants],
   );
 
-  const sortedMatches = useMemo(() => [...matches].sort(matchOrder), [matches]);
-  const availableStages = useMemo(
-    () => [...new Set([...STAGES, ...matches.map((item) => item.stage_name)])],
+  const roundRobinMatches = useMemo(
+    () => matches.filter((item) => isRoundRobinStage(item.stage_name)),
     [matches],
+  );
+  const sortedMatches = useMemo(() => [...roundRobinMatches].sort(matchOrder), [roundRobinMatches]);
+  const availableStages = useMemo(
+    () => [...new Set(sortedMatches.map((item) => item.stage_name))],
+    [sortedMatches],
   );
   const visibleMatches = stageFilter === "all"
     ? sortedMatches
@@ -165,25 +169,61 @@ export default function EliminationRound({
     return [...groups.entries()];
   }, [visibleMatches]);
 
-  const completedCount = matches.filter((item) => item.status === "completed" || item.status === "walkover").length;
-  const inProgressCount = matches.filter((item) => item.status === "in_progress").length;
-  const waitingCount = matches.filter((item) => item.status === "scheduled").length;
-  const cancelledCount = matches.filter((item) => item.status === "cancelled").length;
+  const completedCount = roundRobinMatches.filter((item) => item.status === "completed" || item.status === "walkover").length;
+  const inProgressCount = roundRobinMatches.filter((item) => item.status === "in_progress").length;
+  const waitingCount = roundRobinMatches.filter((item) => item.status === "scheduled").length;
+  const cancelledCount = roundRobinMatches.filter((item) => item.status === "cancelled").length;
+  const expectedRounds = roster.length > 1 ? (roster.length % 2 === 0 ? roster.length - 1 : roster.length) : 0;
+  const expectedMatchCount = roster.length > 1 ? roster.length * (roster.length - 1) / 2 : 0;
+  const hasRoundRobinSchedule = roundRobinMatches.length > 0;
+  const activeMatch = sortedMatches.find((item) => item.status === "in_progress") ??
+    sortedMatches.find((item) => item.status === "scheduled") ?? null;
+
+  const rankingRows = useMemo(() => {
+    const stats = new Map(roster.map((person) => [person.id, {
+      participant: person, played: 0, wins: 0, losses: 0, setPoints: 0, arrowsFor: 0, arrowsAgainst: 0,
+    }]));
+    const matchById = new Map(roundRobinMatches.map((match) => [match.id, match]));
+    for (const match of roundRobinMatches) {
+      if (!match.participant_b_id || match.status === "cancelled") continue;
+      const a = stats.get(match.participant_a_id);
+      const b = stats.get(match.participant_b_id);
+      if (!a || !b) continue;
+      if (match.status === "completed" || match.status === "walkover") {
+        a.played += 1; b.played += 1;
+        if (match.winner_participant_id === match.participant_a_id) { a.wins += 1; b.losses += 1; }
+        else if (match.winner_participant_id === match.participant_b_id) { b.wins += 1; a.losses += 1; }
+      }
+      a.setPoints += match.score_a ?? 0;
+      b.setPoints += match.score_b ?? 0;
+    }
+    for (const end of matchEnds) {
+      const match = matchById.get(end.match_id);
+      if (!match || match.status === "cancelled") continue;
+      const a = stats.get(match.participant_a_id);
+      const b = match.participant_b_id ? stats.get(match.participant_b_id) : undefined;
+      if (a && b) {
+        a.arrowsFor += end.total_score_a; a.arrowsAgainst += end.total_score_b;
+        b.arrowsFor += end.total_score_b; b.arrowsAgainst += end.total_score_a;
+      }
+    }
+    const ordered = [...stats.values()].sort((a, b) =>
+      b.wins - a.wins || a.participant.full_name.localeCompare(b.participant.full_name, "ms-MY")
+    );
+    let previousWins = -1;
+    let currentRank = 0;
+    return ordered.map((item, index) => {
+      if (item.played > 0 && item.wins !== previousWins) currentRank = index + 1;
+      if (item.played > 0) previousWins = item.wins;
+      return { ...item, rank: item.played > 0 ? currentRank : null, winRate: item.played > 0 ? item.wins / item.played * 100 : 0 };
+    });
+  }, [roster, roundRobinMatches, matchEnds]);
 
   useEffect(() => {
     if (!campId && camps.length) setCampId(defaultCampId || camps[0].id);
   }, [campId, camps, defaultCampId]);
 
-  useEffect(() => {
-    if (!roster.some((item) => item.id === participantAId)) {
-      setParticipantAId(roster[0]?.id ?? "");
-    }
-    if (!roster.some((item) => item.id === participantBId) || participantBId === participantAId) {
-      setParticipantBId(roster.find((item) => item.id !== participantAId)?.id ?? "");
-    }
-  }, [roster, participantAId, participantBId]);
-
-  async function loadMatches() {
+effect  async function loadMatches() {
     const requestId = ++loadRequestRef.current;
     if (!client || !campId) {
       setMatches([]);
@@ -297,55 +337,65 @@ export default function EliminationRound({
     });
   }
 
-  async function createMatch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!client || !campId) return;
-    const number = Number(matchNumber);
-    if (!Number.isInteger(number) || number < 1) {
-      setMessage("Nombor perlawanan mesti nombor bulat bermula daripada 1.");
-      setMessageIsError(true);
-      return;
+  async function generateRoundRobin() {
+    if (!client || !campId || saving) return;
+    if (roster.length < 2) {
+      setMessage("Sekurang-kurangnya dua atlet aktif diperlukan untuk menjana jadual.");
+      setMessageIsError(true); return;
     }
-    if (!participantAId || (!isBye && !participantBId)) {
-      setMessage("Pilih pemanah bagi kedua-dua slot perlawanan.");
-      setMessageIsError(true);
-      return;
+    if (matches.length > 0) {
+      setMessage("Kem ini sudah mempunyai rekod perlawanan. Jadual baharu tidak dijana supaya keputusan sedia ada tidak bertindih.");
+      setMessageIsError(true); return;
     }
-    if (!isBye && participantAId === participantBId) {
-      setMessage("Seorang pemanah tidak boleh menentang dirinya sendiri.");
-      setMessageIsError(true);
-      return;
+    const rotation: (string | null)[] = roster.map((person) => person.id);
+    if (rotation.length % 2 !== 0) rotation.push(null);
+    const totalRounds = rotation.length - 1;
+    const fixtures: {
+      camp_id: string; stage_name: string; match_number: number; participant_a_id: string;
+      participant_b_id: string; venue: string | null; status: "scheduled"; notes: string;
+    }[] = [];
+    let rotating = [...rotation];
+    const pairKeys = new Set<string>();
+    for (let roundIndex = 0; roundIndex < totalRounds; roundIndex += 1) {
+      const stage = `${ROUND_ROBIN_PREFIX} ${String(roundIndex + 1).padStart(2, "0")}`;
+      let matchNumber = 0;
+      for (let slot = 0; slot < rotating.length / 2; slot += 1) {
+        let playerA = rotating[slot];
+        let playerB = rotating[rotating.length - 1 - slot];
+        if (!playerA || !playerB) continue;
+        if (roundIndex % 2 === 1) [playerA, playerB] = [playerB, playerA];
+        const pairKey = [playerA, playerB].sort().join(":");
+        if (pairKeys.has(pairKey)) {
+          setMessage("Sistem mengesan pasangan berulang semasa menjana jadual. Sila semak senarai peserta.");
+          setMessageIsError(true); return;
+        }
+        pairKeys.add(pairKey);
+        matchNumber += 1;
+        fixtures.push({
+          camp_id: campId, stage_name: stage, match_number: matchNumber,
+          participant_a_id: playerA, participant_b_id: playerB, venue: venue.trim() || null,
+          status: "scheduled", notes: "Jadual Round Robin · semua atlet bertemu sekali",
+        });
+      }
+      const fixed = rotating[0];
+      const movable = rotating.slice(1);
+      rotating = [fixed, movable[movable.length - 1], ...movable.slice(0, -1)];
     }
-
-    setSaving(true);
-    setMessage("");
-    const { error } = await client.from("er_matches").insert({
-      camp_id: campId,
-      stage_name: stageName.trim(),
-      match_number: number,
-      participant_a_id: participantAId,
-      participant_b_id: isBye ? null : participantBId,
-      venue: venue.trim() || null,
-      status: isBye ? "walkover" : "scheduled",
-      winner_participant_id: isBye ? participantAId : null,
-      notes: isBye ? "Menang percuma (BYE)" : null,
-    });
+    if (fixtures.length !== expectedMatchCount) {
+      setMessage("Jumlah perlawanan yang dijana tidak sepadan dengan bilangan atlet. Jadual tidak disimpan.");
+      setMessageIsError(true); return;
+    }
+    setSaving(true); setMessage("");
+    const { error } = await client.from("er_matches").insert(fixtures);
     setSaving(false);
-
     if (error) {
-      setMessage(error.code === "23505"
-        ? "Nombor perlawanan ini sudah digunakan dalam pusingan yang sama."
-        : `Perlawanan tidak berjaya disimpan: ${error.message}`);
-      setMessageIsError(true);
-      return;
+      setMessage(error.code === "23505" ? "Pasangan perlawanan telah wujud. Jadual tidak dijana semula." : `Jadual Round Robin tidak berjaya disimpan: ${error.message}`);
+      setMessageIsError(true); return;
     }
-
-    setMatchNumber(String(number + 1));
-    setVenue("");
-    setIsBye(false);
-    setMessage("Perlawanan berjaya ditambah.");
-    setMessageIsError(false);
     await loadMatches();
+    setMessage(`Jadual Round Robin berjaya dijana: ${fixtures.length} perlawanan untuk ${roster.length} atlet dalam ${totalRounds} pusingan.` +
+      (roster.length % 2 !== 0 ? " Setiap pusingan mempunyai seorang atlet rehat; rehat bukan kemenangan BYE." : ""));
+    setMessageIsError(false);
   }
 
   async function markInProgress(match: ERMatch) {
@@ -475,26 +525,63 @@ export default function EliminationRound({
     await loadMatches();
   }
 
+  if (view === "ranking") {
+    return (
+      <section className="attendance-panel elimination-panel er-ranking-page">
+        <div className="er-anime-hero">
+          <div className="er-hero-copy"><span>KEM RECURVE BEGINNER · SIRI 1</span><h2>RANKING ER</h2>
+            <p>Semua atlet bersaing dalam liga Round Robin. Kemenangan paling banyak berada di kedudukan teratas.</p>
+            <b>ALL VS ALL · NO KNOCKOUT</b></div>
+          <div className="er-hero-art" aria-hidden="true"><span>🏹</span><i>🌸</i><strong>🎯</strong></div>
+        </div>
+        <div className="er-page-title-row"><div><span className="eyebrow">KEDUDUKAN SEMASA</span><h2>Ranking ER (Semasa)</h2>
+          <p>Ranking dikira daripada perlawanan yang telah selesai dan disahkan.</p></div><span className="er-league-pill">🏆 ROUND ROBIN LEAGUE</span></div>
+        <div className="attendance-filters elimination-camp-filter">
+          <label>Pilih kem<select value={campId} onChange={(event) => setCampId(event.target.value)}>
+            <option value="">Pilih kem</option>{camps.map((camp) => <option key={camp.id} value={camp.id}>{camp.camp_name}</option>)}
+          </select></label>
+          <div className="er-ranking-summary"><span>ATLET</span><strong>{roster.length}</strong><span>PERLAWANAN SELESAI</span><strong>{completedCount}</strong></div>
+        </div>
+        {message && <div className={messageIsError ? "notice notice-error elimination-notice" : "notice elimination-notice"} role="status">{message}</div>}
+        <div className="er-ranking-board">
+          <div className="er-ranking-board-heading"><div><span>🌸 LEADERBOARD LIGA</span><h3>Siapa paling banyak menang?</h3></div><span>{rankingRows.filter((item) => item.played > 0).length} atlet ada keputusan</span></div>
+          <div className="er-ranking-table-wrap"><table className="er-ranking-table">
+            <thead><tr><th>KED.</th><th>ATLET</th><th>MAIN</th><th>MENANG</th><th>KALAH</th><th>WIN RATE</th><th>MATA SET</th></tr></thead>
+            <tbody>{rankingRows.map((item) => (
+              <tr key={item.participant.id} className={item.rank !== null && item.rank <= 3 ? `er-rank-top er-rank-${item.rank}` : ""}>
+                <td><span className="er-rank-medal">{item.rank === 1 ? "🥇" : item.rank === 2 ? "🥈" : item.rank === 3 ? "🥉" : item.rank === null ? "—" : item.rank}</span></td>
+                <td><div className="er-rank-person"><span>{item.participant.full_name.slice(0,1).toUpperCase()}</span><div><strong>{item.participant.full_name}</strong><small>{item.participant.participant_code}</small></div></div></td>
+                <td>{item.played}</td><td><strong className="er-wins-count">{item.wins}</strong></td><td>{item.losses}</td>
+                <td>{item.played ? `${item.winRate.toFixed(1)}%` : "—"}</td><td>{item.setPoints}</td>
+              </tr>
+            ))}</tbody>
+          </table></div>
+          <p className="er-ranking-note">Jumlah kemenangan paling tinggi mendapat kedudukan paling atas. Atlet dengan jumlah kemenangan sama berkongsi kedudukan yang sama. Perlawanan belum selesai dan dibatalkan tidak dikira.</p>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="attendance-panel elimination-panel">
-      <div className="section-heading section-heading-top elimination-heading">
-        <div>
-          <div className="eyebrow">PENGURUSAN PERTANDINGAN</div>
-          <h2>Elimination Round · Recurve</h2>
-        </div>
-        <span className="module-count">SISTEM 6 MATA SET</span>
+      <div className="er-anime-hero">
+        <div className="er-hero-copy"><span>KEM RECURVE BEGINNER · SIRI 1</span><h2>ROUND ROBIN LEAGUE</h2>
+          <p>Setiap atlet bertemu semua lawan. Kumpul kemenangan untuk naik ke ranking teratas!</p>
+          <b>🌸 SEMUA LAWAN SEMUA · TIADA KALAH MATI 🌸</b></div>
+        <div className="er-hero-art" aria-hidden="true"><span>🏹</span><i>🌸</i><strong>🎯</strong></div>
       </div>
-
-      <p className="muted-copy elimination-intro">
-        Setiap end menggunakan 3 anak panah. Menang end mendapat 2 mata set, seri 1 mata setiap pemanah.
-        Pemanah pertama mencapai 6 mata set menang. Selepas lima end, keputusan 5–5 akan masuk shoot-off.
-      </p>
+      <div className="section-heading section-heading-top elimination-heading">
+        <div><div className="eyebrow">SISTEM PERTANDINGAN</div><h2>Pertandingan Rotate (ER)</h2></div>
+        <span className="module-count">🏆 ROUND ROBIN</span>
+      </div>
+      <p className="muted-copy elimination-intro">Sistem menjana semua pasangan atlet secara automatik. Setiap pasangan bertemu sekali sahaja.
+        Ranking ditentukan berdasarkan jumlah kemenangan. Setiap end menggunakan 3 anak panah dan shoot-off dibuka jika mata set 5–5.</p>
 
       <div className="elimination-rules-strip">
-        <div><strong>3</strong><span>ANAK PANAH / END</span></div>
-        <div><strong>2–1–0</strong><span>MATA SET</span></div>
-        <div><strong>6</strong><span>MATA UNTUK MENANG</span></div>
-        <div><strong>5</strong><span>MAKSIMUM END BIASA</span></div>
+        <div><strong>{roster.length}</strong><span>ATLET AKTIF</span></div>
+        <div><strong>{expectedRounds}</strong><span>PUSINGAN</span></div>
+        <div><strong>{expectedMatchCount}</strong><span>JUMLAH PERLAWANAN</span></div>
+        <div><strong>{roster.length > 1 ? roster.length - 1 : 0}</strong><span>LAWAN / ATLET</span></div>
       </div>
 
       <div className="attendance-filters elimination-camp-filter">
@@ -507,36 +594,64 @@ export default function EliminationRound({
         <label>Tapis pusingan
           <select value={stageFilter} onChange={(event) => setStageFilter(event.target.value)}>
             <option value="all">Semua pusingan</option>
-            {availableStages.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+            {availableStages.map((stage) => <option key={stage} value={stage}>{stageGroupLabel(stage)}</option>)}
           </select>
         </label>
       </div>
 
       {campId && (
-        <div className="elimination-stats">
-          <article><span>JUMLAH PERLAWANAN</span><strong>{matches.length}</strong></article>
-          <article><span>MENUNGGU</span><strong>{waitingCount}</strong></article>
-          <article><span>SEDANG BERLANGSUNG</span><strong>{inProgressCount}</strong></article>
-          <article><span>SELESAI / WALKOVER</span><strong>{completedCount}</strong></article>
+        <div className="elimination-stats er-league-stats">
+          <article><span>ATLET BERDAFTAR</span><strong>{roster.length}</strong></article>
+          <article><span>PERLAWANAN DIJANA</span><strong>{roundRobinMatches.length} / {expectedMatchCount}</strong></article>
+          <article><span>SELESAI</span><strong>{completedCount}</strong></article>
+          <article><span>BERBAKI</span><strong>{Math.max(0, roundRobinMatches.length - completedCount - cancelledCount)}</strong></article>
         </div>
       )}
 
       {message && <div className={messageIsError ? "notice notice-error elimination-notice" : "notice elimination-notice"} role="status">{message}</div>}
 
+      <div className="er-dashboard-grid">
+        <section className="er-ranking-preview">
+          <div className="er-card-heading"><div><span>🏆 RANKING ER</span><h3>Ranking semasa</h3></div><span className="er-live-dot">LIVE</span></div>
+          <div className="er-ranking-preview-list">
+            {rankingRows.slice(0,5).map((item) => <div className="er-ranking-preview-row" key={item.participant.id}>
+              <span className="er-preview-rank">{item.rank === 1 ? "🥇" : item.rank === 2 ? "🥈" : item.rank === 3 ? "🥉" : item.rank ?? "—"}</span>
+              <span className="er-preview-avatar">{item.participant.full_name.slice(0,1).toUpperCase()}</span>
+              <strong>{item.participant.full_name}</strong><b>{item.wins} <small>W</small></b>
+            </div>)}
+            {!rankingRows.length && <p className="muted-copy">Daftar atlet aktif untuk memulakan ranking ER.</p>}
+          </div>
+          <div className="er-ranking-preview-footer">Kemenangan tertinggi berada di ranking paling atas.</div>
+        </section>
+        <section className="er-current-match">
+          <div className="er-card-heading"><div><span>⚔ PERLAWANAN ROTATE (ER)</span><h3>{activeMatch ? `Perlawanan #${activeMatch.match_number}` : "Perlawanan seterusnya"}</h3></div>
+            <span className={activeMatch?.status === "in_progress" ? "er-live-dot" : "er-upcoming-dot"}>{activeMatch?.status === "in_progress" ? "● LIVE" : "AKAN DATANG"}</span></div>
+          {activeMatch ? (() => {
+            const a = participantById.get(activeMatch.participant_a_id);
+            const b = activeMatch.participant_b_id ? participantById.get(activeMatch.participant_b_id) : null;
+            return <div className="er-versus-card">
+              <div className="er-versus-player"><span>{a?.full_name.slice(0,1).toUpperCase() ?? "A"}</span><strong>{a?.full_name ?? "Pemanah A"}</strong></div>
+              <b className="er-versus-text">VS</b>
+              <div className="er-versus-player"><span>{b?.full_name.slice(0,1).toUpperCase() ?? "B"}</span><strong>{b?.full_name ?? "Pemanah B"}</strong></div>
+              <div className="er-versus-meta"><span>{stageGroupLabel(activeMatch.stage_name)}</span><span>Set {activeMatch.score_a ?? 0} – {activeMatch.score_b ?? 0}</span><span>{STATUS_LABELS[activeMatch.status]}</span></div>
+            </div>;
+          })() : <p className="muted-copy">Jana jadual Round Robin untuk melihat perlawanan pertama.</p>}
+        </section>
+      </div>
       <div className="elimination-layout">
         <div className="elimination-match-list">
           <div className="elimination-list-heading">
-            <div><span className="eyebrow">BRACKET & KEPUTUSAN</span><h3>Senarai perlawanan</h3></div>
-            <span>{matches.length} perlawanan</span>
+            <div><span className="eyebrow">ROUND ROBIN · SEMUA LAWAN SEMUA</span><h3>Jadual perlawanan</h3></div>
+            <span>{roundRobinMatches.length} perlawanan</span>
           </div>
 
           {loading ? (
             <div className="empty-state"><strong>Memuatkan perlawanan…</strong><p>Sistem sedang mendapatkan bracket kem ini.</p></div>
           ) : groupedMatches.length === 0 ? (
-            <div className="empty-state"><div className="empty-icon">⚔</div><strong>Belum ada perlawanan</strong><p>Tambah perlawanan di panel sebelah untuk mula membina bracket.</p></div>
+            <div className="empty-state er-empty-state"><div className="empty-icon">🌸</div><strong>Jadual belum dijana</strong><p>Tekan butang Jana Jadual Round Robin. Sistem akan susun semua pasangan secara automatik tanpa perlawanan berulang.</p></div>
           ) : groupedMatches.map(([stage, stageMatches]) => (
             <section className="elimination-stage" key={stage}>
-              <header><strong>{stageGroupLabel(stage)}</strong><span>{stageMatches.length} perlawanan</span></header>
+              <header><strong>{stageGroupLabel(stage)}</strong><span>{stageMatches.length} perlawanan · setiap atlet satu giliran</span></header>
               <div className="elimination-fixtures">
                 {stageMatches.map((match) => {
                   const playerA = participantById.get(match.participant_a_id);
@@ -680,52 +795,27 @@ export default function EliminationRound({
           ))}
         </div>
 
-        <aside className="elimination-create-card">
-          <div className="eyebrow">TAMBAH PERLAWANAN</div>
-          <h3>Jadual baharu</h3>
-          <p>Tambah pasangan pemanah mengikut pusingan. Nombor perlawanan unik dalam setiap pusingan.</p>
-          {!roster.length ? (
-            <div className="empty-state"><strong>Tiada pemanah aktif</strong><p>Daftarkan peserta dan masukkan mereka ke dalam kem terlebih dahulu.</p></div>
-          ) : (
-            <form className="form-stack" onSubmit={createMatch}>
-              <label>Pusingan
-                <select value={stageName} onChange={(event) => setStageName(event.target.value)}>
-                  {availableStages.map((stage) => <option key={stage} value={stage}>{stage}</option>)}
-                </select>
-              </label>
-              <label>Nombor perlawanan
-                <input type="number" min="1" step="1" value={matchNumber} onChange={(event) => setMatchNumber(event.target.value)} required />
-              </label>
-              <label>Pemanah A
-                <select value={participantAId} onChange={(event) => setParticipantAId(event.target.value)} required>
-                  <option value="">Pilih pemanah</option>
-                  {roster.map((person) => <option key={person.id} value={person.id}>{person.full_name} · {person.participant_code}</option>)}
-                </select>
-              </label>
-              <label>Pemanah B
-                <select value={participantBId} onChange={(event) => setParticipantBId(event.target.value)} disabled={isBye || roster.length < 2} required={!isBye}>
-                  <option value="">Pilih pemanah</option>
-                  {roster.filter((person) => person.id !== participantAId).map((person) => <option key={person.id} value={person.id}>{person.full_name} · {person.participant_code}</option>)}
-                </select>
-              </label>
-              <label className="elimination-bye-toggle">
-                <input type="checkbox" checked={isBye} onChange={(event) => setIsBye(event.target.checked)} />
-                <span>Slot BYE (menang percuma untuk Pemanah A)</span>
-              </label>
-              <label>Lokasi / sasaran <span className="optional">(pilihan)</span>
-                <input value={venue} onChange={(event) => setVenue(event.target.value)} placeholder="Contoh: Lorong 1" maxLength={120} />
-              </label>
-              {isBye && <p className="elimination-bye-note">Pemanah A akan direkodkan sebagai pemenang automatik untuk mara ke pusingan seterusnya.</p>}
-              <button className="primary-button" type="submit" disabled={saving || !campId}>{saving ? "Menyimpan…" : "Tambah perlawanan"}</button>
-            </form>
-          )}
-          <div className="elimination-guidance">
-            <strong>Peraturan pemarkahan</strong>
-            <p>Setiap end: 3 anak panah. Jumlah tertinggi dapat 2 mata set; seri 1 mata setiap pemanah. Pemanah pertama 6 mata set menang. Jika 5–5 selepas end kelima, shoot-off satu anak panah seorang. Jika skor shoot-off sama, anak panah paling hampir ke pusat menentukan pemenang.</p>
+        <aside className="elimination-create-card er-generate-card">
+          <div className="eyebrow">PENJANA JADUAL AUTOMATIK</div><h3>Semua lawan semua</h3>
+          <p>Sistem akan memusingkan giliran atlet supaya setiap peserta bertemu setiap lawan sekali sahaja.</p>
+          <div className="er-schedule-preview">
+            <div><span>Atlet aktif</span><strong>{roster.length}</strong></div>
+            <div><span>Jumlah pusingan</span><strong>{expectedRounds}</strong></div>
+            <div><span>Perlawanan</span><strong>{expectedMatchCount}</strong></div>
+            <div><span>Perlawanan / atlet</span><strong>{Math.max(0, roster.length - 1)}</strong></div>
           </div>
+          <label className="er-venue-field">Lokasi / sasaran <span className="optional">(pilihan)</span>
+            <input value={venue} onChange={(event) => setVenue(event.target.value)} placeholder="Contoh: Lorong 1" maxLength={120} />
+          </label>
+          {roster.length < 2 ? <div className="empty-state"><strong>Belum cukup atlet</strong><p>Daftarkan sekurang-kurangnya dua peserta aktif dalam kem.</p></div>
+          : hasRoundRobinSchedule ? <div className="er-schedule-locked"><span>✓</span><div><strong>Jadual telah dijana</strong><p>Jadual dikunci supaya pasangan tidak berulang dan keputusan tidak hilang.</p></div></div>
+          : matches.length > 0 ? <div className="er-schedule-locked"><span>!</span><div><strong>Rekod perlawanan sedia ada</strong><p>Jadual baru tidak dijana bagi mengelakkan pertembungan dengan rekod lama.</p></div></div>
+          : <button className="primary-button er-generate-button" type="button" onClick={() => void generateRoundRobin()} disabled={saving || !campId}>{saving ? "Menjana jadual…" : "🌸 Jana Jadual Round Robin"}</button>}
+          {roster.length % 2 !== 0 && roster.length > 1 && <p className="er-bye-explainer">Bilangan atlet ganjil: seorang atlet berehat setiap pusingan. Rehat bukan kemenangan dan tidak menambah rekod menang.</p>}
+          <div className="elimination-guidance"><strong>Peraturan ER</strong><p>Setiap end: 3 anak panah. Menang end +2 mata set, seri +1 setiap pemanah. Pemanah pertama mencapai 6 mata set menang. Jika 5–5 selepas lima end, shoot-off satu anak panah seorang. Jika skor sama, jarak paling hampir ke pusat sasaran menang.</p></div>
         </aside>
       </div>
-      <p className="module-note elimination-footnote">{cancelledCount} perlawanan dibatalkan. Mata set dan pemenang dikira di pangkalan data; hanya staf aktif boleh menguruskannya.</p>
+      <p className="module-note elimination-footnote">{cancelledCount} perlawanan dibatalkan. Mata set dan pemenang dikira di pangkalan data; hanya staf aktif boleh menguruskannya. Skor atlet dihantar melalui portal QR peserta.</p>
     </section>
   );
 }
