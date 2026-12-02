@@ -1153,3 +1153,120 @@ button.program-action:hover { color: #173c30; }
   .public-er-match-card { animation: none !important; }
   .public-er-arrow-inputs input { transition: none !important; }
 }
+
+
+/* Mobile-first comfort and touch targets: participant QR portal */
+.public-attendance-shell,
+.public-attendance-shell * { box-sizing: border-box; }
+.public-attendance-shell { width:100%; max-width:100vw; overflow-x:hidden; }
+.public-attendance-card { min-width:0; max-width:100%; }
+.participant-portal-menu { max-width:100%; overscroll-behavior-x:contain; scroll-padding-inline:12px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+.participant-portal-menu::-webkit-scrollbar { display:none; }
+.participant-portal-menu button { min-height:42px; touch-action:manipulation; }
+.public-attendance-card button, .public-attendance-card select, .public-attendance-card input { touch-action:manipulation; }
+.public-er-match-card, .public-er-entry, .public-er-history, .public-er-score-line, .public-er-arrow-inputs { min-width:0; }
+.public-er-match-card > header { min-width:0; }
+.public-er-match-card > header > div { min-width:0; }
+.public-er-match-card > header .eyebrow { display:block; overflow-wrap:anywhere; }
+.public-er-score-line > div { min-width:0; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+.public-er-score-line > div:last-child { flex-direction:column; }
+.public-er-score-line span { max-width:100%; white-space:normal; overflow-wrap:anywhere; text-align:center; }
+.public-er-entry input { font-size:16px; }
+.public-er-distance-input { width:100%; max-width:none; }
+.public-er-distance-input input { width:100%; min-height:44px; font-size:16px; }
+.public-er-submit { min-height:48px; font-size:12px; }
+.public-refresh { min-height:42px; touch-action:manipulation; }
+.participant-coming-panel { min-width:0; }
+@media (max-width: 640px) {
+  .public-attendance-shell { padding:10px 8px max(18px, env(safe-area-inset-bottom)); }
+  .public-attendance-card { width:100%; padding:16px 12px; border-radius:15px; }
+  .public-attendance-header { gap:10px; padding-bottom:14px; }
+  .public-attendance-header .brand-mark { width:38px; height:38px; flex:0 0 38px; }
+  .public-attendance-header h1 { font-size:17px; line-height:1.25; overflow-wrap:anywhere; }
+  .public-attendance-header .eyebrow { font-size:8px; letter-spacing:1px; }
+  .public-welcome { padding:17px 0 14px; }
+  .public-welcome h2 { font-size:20px; line-height:1.25; overflow-wrap:anywhere; }
+  .public-welcome>p { font-size:10px; }
+  .public-progress { gap:8px; margin-top:12px; }
+  .public-progress strong { font-size:23px; }
+  .participant-portal-menu {
+    position:sticky;
+    top:0;
+    z-index:20;
+    gap:7px;
+    margin:0 -12px;
+    padding:9px 12px;
+    border-top:1px solid #e6eef0;
+    border-bottom:1px solid #e1eaee;
+    background:rgba(255,255,255,.96);
+    box-shadow:0 5px 14px rgba(23,67,83,.06);
+    backdrop-filter:blur(10px);
+    scroll-snap-type:x proximity;
+  }
+  .participant-portal-menu button { min-height:44px; padding:0 13px; border-radius:999px; font-size:11px; scroll-snap-align:start; }
+  .participant-dashboard-grid { grid-template-columns:1fr; gap:9px; padding:14px 0; }
+  .participant-dashboard-tile { padding:14px; gap:7px; }
+  .participant-dashboard-tile strong { font-size:21px; }
+  .participant-dashboard-tile button { min-height:38px; }
+  .participant-coming-panel { margin:13px 0; padding:14px 11px; border-radius:13px; }
+  .participant-coming-panel h3, .public-section-heading h3 { font-size:16px; }
+  .public-score-heading { align-items:flex-start; flex-wrap:wrap; }
+  .public-score-heading > div { min-width:0; }
+  .public-score-heading .public-refresh { min-width:92px; }
+  .public-er-match-list { gap:11px; margin-top:12px; }
+  .public-er-match-card { padding:12px 10px; gap:10px; border-radius:13px; }
+  .public-er-match-card > header { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:8px; }
+  .public-er-match-card h4 { font-size:14px; }
+  .public-er-status { max-width:116px; white-space:normal; text-align:center; line-height:1.3; }
+  .public-er-score-line { grid-template-columns:minmax(0,1fr) 20px minmax(0,1fr); gap:5px; padding:11px 7px; }
+  .public-er-score-line span { font-size:9px; line-height:1.35; }
+  .public-er-score-line strong { font-size:23px; }
+  .public-er-score-line > b { font-size:16px; }
+  .public-er-history { padding:9px 8px; gap:7px; }
+  .public-er-history-row { padding:8px; gap:6px; }
+  .public-er-history-heading { grid-template-columns:minmax(0,1fr) auto; gap:5px 8px; }
+  .public-er-history-heading > small { grid-column:1/-1; }
+  .public-er-arrow-detail { display:grid; grid-template-columns:1fr; gap:4px; font-size:9px; overflow-wrap:anywhere; }
+  .public-er-entry { padding:11px 9px; gap:9px; }
+  .public-er-entry-title { flex-wrap:wrap; }
+  .public-er-arrow-inputs { gap:6px; }
+  .public-er-arrow-inputs label { font-size:10px; }
+  .public-er-arrow-inputs input { min-height:54px; padding:8px 4px; border-radius:10px; font-size:18px; }
+  .public-er-entry-total { padding:8px; }
+  .public-er-submit { min-height:48px; border-radius:12px; font-size:12px; }
+  .public-er-distance-input input { min-height:46px; font-size:16px; }
+  .public-er-venue { overflow-wrap:anywhere; }
+}
+@media (max-width: 380px) {
+  .public-attendance-shell { padding:7px 5px max(14px, env(safe-area-inset-bottom)); }
+  .public-attendance-card { padding:13px 9px; }
+  .participant-portal-menu { margin-inline:-9px; padding-inline:9px; }
+  .public-er-match-card { padding:10px 8px; }
+  .public-er-status { max-width:100px; font-size:8px; }
+  .public-er-arrow-inputs { gap:4px; }
+  .public-er-arrow-inputs input { min-height:50px; }
+}
+@media (hover:none) and (pointer:coarse) {
+  .public-checkin-button, .public-score-save, .public-refresh,
+  .participant-portal-menu button, .public-er-submit { min-height:46px; }
+}
+
+/* Admin workspace mobile ergonomics */
+@media (max-width: 800px) {
+  .app-shell { min-width:0; overflow-x:hidden; }
+  .sidebar { min-width:0; }
+  .navigation { max-width:100%; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .navigation::-webkit-scrollbar { display:none; }
+  .nav-link { min-height:42px; border:1px solid rgba(255,255,255,.06); border-radius:999px; }
+  .main-panel { min-width:0; width:100%; }
+  .topbar { flex-wrap:wrap; gap:10px; }
+}
+@media (max-width: 520px) {
+  .main-panel { padding:15px 10px; }
+  .topbar { align-items:flex-start; }
+  .topbar > div:first-child { min-width:0; }
+  .topbar h1 { font-size:20px; overflow-wrap:anywhere; }
+  .topbar-subtitle { font-size:10px; }
+  .topbar-right { width:100%; justify-content:space-between; }
+  .signout-button { min-height:42px; }
+}
