@@ -1330,3 +1330,37 @@ button.program-action:hover { color: #173c30; }
   .participant-profile-actions { display: grid; grid-template-columns:1fr 1fr; }
 }
 @media(prefers-reduced-motion:reduce) { .participant-profile-dialog { animation:none; } }
+
+/* Athlete merit and jogging portal */
+.public-jogging-form {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+}
+.public-jogging-form label {
+  display: grid;
+  gap: 6px;
+  font-weight: 600;
+}
+.public-jogging-form input,
+.public-jogging-form select,
+.public-jogging-form textarea {
+  width: 100%;
+  min-width: 0;
+}
+.public-jogging-time {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.public-jogging-rules {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-muted, #f8fafc);
+  margin: 12px 0 18px;
+}
+.public-jogging-rules p { margin: 4px 0; }
+.public-jogging-rules small { color: var(--muted, #64748b); }
+@media (max-width: 480px) {
+  .public-jogging-time { gap: 8px; }
+}
