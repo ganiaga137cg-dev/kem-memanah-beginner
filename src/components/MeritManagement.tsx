@@ -291,6 +291,9 @@ export default function MeritManagement({
     }
     setMessage("Laporan akhir berjaya dijana. Versi baharu disimpan bersama sejarah versi terdahulu.");
     await loadData();
+    const { data: latestReport } = await client.from("camp_final_merit_reports")
+      .select("id").eq("camp_id", campId).order("version_number", { ascending: false }).limit(1).maybeSingle();
+    setSelectedReportId(latestReport?.id ?? "");
   }
 
   function exportFinalReport() {
