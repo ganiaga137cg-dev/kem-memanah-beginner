@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { FormEvent } from "react";
 import type { Json } from "../types/database";
 import { supabase } from "../lib/supabase";
 import "./EliminationRound.css";
@@ -170,8 +169,6 @@ export default function EliminationRound({
   }, [visibleMatches]);
 
   const completedCount = roundRobinMatches.filter((item) => item.status === "completed" || item.status === "walkover").length;
-  const inProgressCount = roundRobinMatches.filter((item) => item.status === "in_progress").length;
-  const waitingCount = roundRobinMatches.filter((item) => item.status === "scheduled").length;
   const cancelledCount = roundRobinMatches.filter((item) => item.status === "cancelled").length;
   const expectedRounds = roster.length > 1 ? (roster.length % 2 === 0 ? roster.length - 1 : roster.length) : 0;
   const expectedMatchCount = roster.length > 1 ? roster.length * (roster.length - 1) / 2 : 0;
