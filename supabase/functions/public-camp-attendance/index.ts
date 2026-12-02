@@ -150,6 +150,21 @@ Deno.serve(async (req: Request) => {
         console.error("Participant rankings lookup failed:", rankingsResult.error.message);
         return json({ error: "Ranking peserta tidak dapat dimuatkan." }, 500);
       }
+      const rankedParticipantIds = (rankingsResult.data ?? []).map((item) => item.participant_id);
+      const rankingProfilesResult = rankedParticipantIds.length
+        ? await admin.from("participants").select("id,nickname").in("id", rankedParticipantIds)
+        : { data: [], error: null };
+      if (rankingProfilesResult.error) {
+        console.error("Participant nickname lookup failed:", rankingProfilesResult.error.message);
+        return json({ error: "Nama panggilan peserta tidak dapat dimuatkan." }, 500);
+      }
+      const nicknameByParticipantId = new Map(
+        (rankingProfilesResult.data ?? []).map((item) => [item.id, item.nickname])
+      );
+      const rankings = (rankingsResult.data ?? []).map((item) => ({
+        ...item,
+        nickname: nicknameByParticipantId.get(item.participant_id) ?? null,
+      }));
       const participantMatches = matchesResult.data ?? [];
       const matchIds = participantMatches.map((item) => item.id);
       let erEnds: Record<string, unknown>[] = [];
@@ -205,7 +220,7 @@ Deno.serve(async (req: Request) => {
         er_match_ends: erEnds,
         er_submissions: ownErSubmissions,
         er_opponents: opponents,
-        rankings: rankingsResult.data ?? [],
+        rankings,
         announcements: announcementsResult.data ?? [],
         merit_points: (meritLedgerResult.data ?? []).reduce((sum, item) => sum + Number(item.points ?? 0), 0),
         arrow_rule: {
