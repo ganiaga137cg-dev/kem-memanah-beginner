@@ -8,6 +8,7 @@ import ScoringCard from "./components/ScoringCard";
 import EliminationRound from "./components/EliminationRound";
 import RankingBoard from "./components/RankingBoard";
 import ReportsAnalytics from "./components/ReportsAnalytics";
+import Announcements from "./components/Announcements";
 
 type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "ranking" | "reports" | "announcements" | "settings";
 
@@ -29,7 +30,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
     { page: "reports", label: "Laporan", icon: "▤", available: true },
   ] },
   { label: "SISTEM", items: [
-    { page: "announcements", label: "Pengumuman", icon: "◉", available: false },
+    { page: "announcements", label: "Pengumuman", icon: "◉", available: true },
     { page: "settings", label: "Tetapan", icon: "⚙", available: false },
   ] },
 ];
@@ -1027,7 +1028,11 @@ function App() {
           <ReportsAnalytics camps={camps} defaultCampId={selectedCampId} />
         )}
 
-        {(["announcements", "settings"] as Page[]).includes(page) && (
+        {page === "announcements" && (
+          <Announcements camps={camps} defaultCampId={selectedCampId} />
+        )}
+
+        {(["settings"] as Page[]).includes(page) && (
           <section className="module-placeholder">
             <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "elimination" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : page === "arrows" ? "➶" : page === "program" ? "◷" : page === "announcements" ? "◉" : "⚙"}</div>
             <span className="eyebrow">MODUL DALAM PERANCANGAN</span>
