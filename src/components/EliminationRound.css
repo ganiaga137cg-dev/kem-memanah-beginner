@@ -120,3 +120,11 @@
   .elimination-end-entry { padding: 9px; }
   .elimination-distance-label { grid-template-columns: 1fr 90px; }
 }
+
+.elimination-end-arrow-details { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:5px 16px; padding:4px 0 2px; color:#7b897f; font-size:8px; }
+.elimination-end-arrow-details span { color:#7b897f; font-size:8px; }
+.elimination-end-arrow-details strong { color:#355640; }
+.elimination-shoot-distances { grid-column:1 / -1; color:#8a968e; font-size:8px; }
+@media (max-width:480px) {
+  .elimination-end-arrow-details { grid-column:1 / -1; gap:4px 10px; }
+}
