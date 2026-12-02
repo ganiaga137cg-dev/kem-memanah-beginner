@@ -124,10 +124,10 @@ export default function Settings({ user, accessEnabled }: SettingsProps) {
       <div className="settings-grid">
         <section className="settings-card">
           <header className="settings-card-heading">
-            <div className="settings-avatar">{(displayName || user.email || "S").trim().charAt(0).toUpperCase()}</div>
+            <div className="settings-avatar">{(displayName || "A").trim().charAt(0).toUpperCase()}</div>
             <div>
               <div className="eyebrow">PROFIL PERIBADI</div>
-              <h3>Maklumat staf</h3>
+              <h3>Maklumat akaun Admin</h3>
             </div>
           </header>
           <form className="settings-form" onSubmit={saveProfile}>
@@ -142,11 +142,7 @@ export default function Settings({ user, accessEnabled }: SettingsProps) {
                 disabled={loadingProfile || savingProfile}
               />
             </label>
-            <label>
-              E-mel akaun
-              <input value={user.email ?? ""} readOnly disabled />
-              <small>E-mel ini digunakan untuk log masuk. Perubahan e-mel belum disediakan di modul ini.</small>
-            </label>
+            <p className="settings-security-note">Akaun Admin menggunakan log masuk kata laluan sahaja. Pengenalan dalaman akaun diuruskan oleh sistem dan tidak perlu dimasukkan semasa log masuk.</p>
             <div className="settings-form-actions">
               <button className="primary-button" type="submit" disabled={loadingProfile || savingProfile || !displayName.trim() || displayName.trim() === savedName}>
                 {loadingProfile ? "Memuatkan…" : savingProfile ? "Menyimpan…" : "Simpan profil"}
