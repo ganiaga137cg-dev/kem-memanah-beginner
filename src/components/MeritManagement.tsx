@@ -76,6 +76,7 @@ export default function MeritManagement({
   const [campId, setCampId] = useState(defaultCampId);
   const [profile, setProfile] = useState<StaffProfile | null>(null);
   const [rankings, setRankings] = useState<RankingRow[]>([]);
+  const [activeParticipantIds, setActiveParticipantIds] = useState<string[]>([]);
   const [ledger, setLedger] = useState<MeritRow[]>([]);
   const [jogging, setJogging] = useState<JoggingRow[]>([]);
   const [reports, setReports] = useState<ReportRow[]>([]);
@@ -109,33 +110,67 @@ export default function MeritManagement({
     }
     setLoading(true);
     setError("");
-    const [profileResult, rankingResult, ledgerResult, joggingResult, reportResult] = await Promise.all([
-      client.from("profiles").select("id,display_name,access_enabled,role,can_view_merit_reports").eq("id", currentUserId).maybeSingle(),
-      client.from("camp_participant_rankings").select("*").eq("camp_id", campId),
-      client.from("participant_merit_ledger").select("id,participant_id,event_type,source_key,points,note,created_at")
-        .eq("camp_id", campId).order("created_at", { ascending: false }),
+    const profileResult = await client.from("profiles")
+      .select("id,display_name,access_enabled,role,can_view_merit_reports")
+      .eq("id", currentUserId).maybeSingle();
+    if (profileResult.error) {
+      setProfile(null);
+      setError(`Profil akses tidak dapat dibaca: ${profileResult.error.message}`);
+      setLoading(false);
+      return;
+    }
+    const currentProfile = profileResult.data as StaffProfile | null;
+    setProfile(currentProfile);
+    if (!currentProfile?.access_enabled) {
+      setActiveParticipantIds([]);
+      setRankings([]);
+      setLedger([]);
+      setJogging([]);
+      setReports([]);
+      setLoading(false);
+      return;
+    }
+
+    const [participantResult, joggingResult] = await Promise.all([
+      client.from("camp_participants").select("participant_id")
+        .eq("camp_id", campId).in("registration_status", ["active", "completed"]),
       client.from("participant_jogging_submissions")
         .select("id,participant_id,activity_date,distance_km,duration_seconds,status,participant_note,coach_note,submitted_at,reviewed_at")
         .eq("camp_id", campId).order("submitted_at", { ascending: false }),
-      client.from("camp_final_merit_reports").select("id,version_number,snapshot,generated_at")
-        .eq("camp_id", campId).order("version_number", { ascending: false }),
     ]);
-    if (profileResult.error) {
-      setError(`Profil akses tidak dapat dibaca: ${profileResult.error.message}`);
-    } else {
-      setProfile(profileResult.data as StaffProfile | null);
+    if (participantResult.error || joggingResult.error) {
+      setError(`Data KEM tidak berjaya dimuatkan: ${(participantResult.error || joggingResult.error)?.message}`);
     }
-    const firstError = rankingResult.error || ledgerResult.error || joggingResult.error;
-    if (firstError) setError(`Data merit tidak berjaya dimuatkan: ${firstError.message}`);
-    setRankings((rankingResult.data ?? []) as RankingRow[]);
-    setLedger((ledgerResult.data ?? []) as MeritRow[]);
+    const participantIds = (participantResult.data ?? []).map((row: { participant_id: string }) => row.participant_id);
+    setActiveParticipantIds(participantIds);
     setJogging((joggingResult.data ?? []) as JoggingRow[]);
-    if (reportResult.error && reportResult.error.code !== "42501") {
-      setError((current) => current || `Laporan akhir tidak dapat dimuatkan: ${reportResult.error.message}`);
+
+    const hasReportAccess = currentProfile.role === "admin" || currentProfile.can_view_merit_reports;
+    if (hasReportAccess) {
+      const [rankingResult, ledgerResult, reportResult] = await Promise.all([
+        client.rpc("get_camp_participant_rankings", { p_camp_id: campId }),
+        client.from("participant_merit_ledger")
+          .select("id,participant_id,event_type,source_key,points,note,created_at")
+          .eq("camp_id", campId).order("created_at", { ascending: false }),
+        client.from("camp_final_merit_reports").select("id,version_number,snapshot,generated_at")
+          .eq("camp_id", campId).order("version_number", { ascending: false }),
+      ]);
+      const firstError = rankingResult.error || ledgerResult.error;
+      if (firstError) setError(`Data merit tidak berjaya dimuatkan: ${firstError.message}`);
+      setRankings((rankingResult.data ?? []) as RankingRow[]);
+      setLedger((ledgerResult.data ?? []) as MeritRow[]);
+      if (reportResult.error) {
+        setError((current) => current || `Laporan akhir tidak dapat dimuatkan: ${reportResult.error.message}`);
+      }
+      const reportRows = (reportResult.data ?? []) as ReportRow[];
+      setReports(reportRows);
+      setSelectedReportId(reportRows[0]?.id ?? "");
+    } else {
+      setRankings([]);
+      setLedger([]);
+      setReports([]);
+      setSelectedReportId("");
     }
-    const reportRows = (reportResult.data ?? []) as ReportRow[];
-    setReports(reportRows);
-    setSelectedReportId((current) => current || reportRows[0]?.id || "");
     setLoading(false);
   }
 
@@ -354,7 +389,7 @@ export default function MeritManagement({
         </label>
       </div>
 
-      {selectedCamp && (
+      {selectedCamp && canViewReports && (
         <div className="merit-summary-grid">
           <article><span>ATLET AKTIF</span><strong>{rankings.length}</strong><small>{selectedCamp.camp_name}</small></article>
           <article><span>JUMLAH MERIT SEMUA ATLET</span><strong>{pointsLabel(totalMerit)}</strong><small>Merit yang telah disahkan</small></article>
@@ -363,7 +398,7 @@ export default function MeritManagement({
         </div>
       )}
 
-      <section className="merit-card">
+      {canViewReports && <section className="merit-card">
         <div className="merit-card-heading"><div><span className="eyebrow">KEDUDUKAN ATLET</span><h3>Ranking merit</h3></div>
           <button type="button" className="secondary-button" onClick={exportRanking} disabled={!rankings.length}>Eksport CSV</button>
         </div>
@@ -388,7 +423,7 @@ export default function MeritManagement({
           </table></div>
         )}
         <p className="module-note">Kedudukan dikira berdasarkan jumlah merit sahaja. Jika jumlah merit sama, atlet berkongsi kedudukan yang sama.</p>
-      </section>
+      </section>}
 
       <div className="merit-work-grid">
         <section className="merit-card">
@@ -396,7 +431,7 @@ export default function MeritManagement({
           <p className="muted-copy">Penilaian boleh diberikan pada bila-bila masa. Setiap penilaian 1–10 mata akan ditambah kepada merit terkumpul.</p>
           <form className="form-stack" onSubmit={submitAssessment}>
             <label>Atlet<select required value={participantId} onChange={(event) => setParticipantId(event.target.value)}>
-              <option value="">Pilih atlet</option>{participants.filter((person) => rankings.some((row) => row.participant_id === person.id)).map((person) =>
+              <option value="">Pilih atlet</option>{participants.filter((person) => activeParticipantIds.includes(person.id)).map((person) =>
                 <option key={person.id} value={person.id}>{scoreDisplayName(person.full_name, person.nickname)}</option>)}
             </select></label>
             <label>Markah penilaian (1–10)<input type="number" min="1" max="10" step="1" value={rating} onChange={(event) => setRating(event.target.value)} required /></label>
@@ -422,7 +457,7 @@ export default function MeritManagement({
         )}
       </div>
 
-      <section className="merit-card">
+      {canViewReports && <section className="merit-card">
         <div className="merit-card-heading"><div><span className="eyebrow">LEJAR MERIT</span><h3>Sejarah merit atlet</h3></div>
           <span className="module-count">{ledger.length} REKOD</span>
         </div>
@@ -441,7 +476,7 @@ export default function MeritManagement({
             })}</tbody>
           </table></div>
         )}
-      </section>
+      </section>}
 
       <section className="merit-card">
         <div className="merit-card-heading"><div><span className="eyebrow">PENGESAHAN KECERGASAN</span><h3>Rekod jogging atlet</h3></div>
