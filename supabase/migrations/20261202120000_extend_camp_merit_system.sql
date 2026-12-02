@@ -87,8 +87,44 @@ create policy "Admins can manage staff roles and report access"
   using (private.is_kem_admin())
   with check (private.is_kem_admin());
 
+create or replace function private.prevent_last_kem_admin_demotion()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_admin_count integer;
+begin
+  if old.role = 'admin' and old.access_enabled = true
+     and (new.role <> 'admin' or new.access_enabled = false) then
+    select count(*)::integer into v_admin_count
+    from public.profiles
+    where role = 'admin' and access_enabled = true and id <> old.id;
+    if v_admin_count = 0 then
+      raise exception 'Sekurang-kurangnya seorang Admin KEM mesti kekal aktif.' using errcode = '23514';
+    end if;
+  end if;
+  return new;
+end;
+$;
+
+drop trigger if exists profiles_prevent_last_kem_admin_demotion on public.profiles;
+create trigger profiles_prevent_last_kem_admin_demotion
+before update of role, access_enabled on public.profiles
+for each row execute function private.prevent_last_kem_admin_demotion();
+
+drop trigger if exists audit_profiles_merit_access on public.profiles;
+create trigger audit_profiles_merit_access
+after update of role, can_view_merit_reports, access_enabled on public.profiles
+for each row execute function private.write_audit_log();
+
 alter table public.participant_merit_ledger
   drop constraint if exists participant_merit_ledger_event_type_check;
+alter table public.participant_merit_ledger
+  add constraint participant_merit_ledger_manual_adjustment_check
+  check (event_type <> 'manual_adjustment' or (points between -1000 and 1000 and nullif(trim(note), '') is not null));
+
 alter table public.participant_merit_ledger
   add constraint participant_merit_ledger_event_type_check
   check (event_type = any (array[
@@ -108,8 +144,40 @@ alter table public.participant_merit_ledger
 
 -- A shortfall in arrow count carries no merit and no penalty.
 alter table public.camp_merit_rules
-  alter column arrows_below_points set default 0;
-update public.camp_merit_rules set arrows_below_points = 0;
+  alter column daily_arrow_target set default 250,
+  alter column arrows_target_points set default 1,
+  alter column arrows_below_points set default 0,
+  alter column late_penalty set default -1;
+update public.camp_merit_rules
+set daily_arrow_target = 250,
+    arrows_target_points = 1,
+    arrows_below_points = 0,
+    late_penalty = -1;
+
+insert into public.camp_merit_rules
+  (camp_id, daily_arrow_target, arrows_target_points, arrows_below_points, late_penalty)
+select id, 250, 1, 0, -1 from public.camps
+on conflict (camp_id) do nothing;
+
+create or replace function private.create_default_camp_merit_rules()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  insert into public.camp_merit_rules
+    (camp_id, daily_arrow_target, arrows_target_points, arrows_below_points, late_penalty)
+  values (new.id, 250, 1, 0, -1)
+  on conflict (camp_id) do nothing;
+  return new;
+end;
+$;
+
+drop trigger if exists camps_create_default_merit_rules on public.camps;
+create trigger camps_create_default_merit_rules
+after insert on public.camps
+for each row execute function private.create_default_camp_merit_rules();
 
 delete from public.participant_merit_ledger
 where event_type = 'arrows_below_target';
@@ -302,8 +370,8 @@ create policy "Coaches can review jogging submissions"
 drop policy if exists "Coaches can update jogging submissions" on public.participant_jogging_submissions;
 create policy "Coaches can update jogging submissions"
   on public.participant_jogging_submissions for update to authenticated
-  using (private.can_manage_merit())
-  with check (private.can_manage_merit());
+  using (private.is_kem_admin() or (private.can_manage_merit() and status = 'pending'))
+  with check (private.can_manage_merit() and reviewed_by = (select auth.uid()));
 drop policy if exists "Service role manages jogging submissions" on public.participant_jogging_submissions;
 create policy "Service role manages jogging submissions"
   on public.participant_jogging_submissions for all to service_role
