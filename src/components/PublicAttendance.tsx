@@ -791,7 +791,7 @@ export default function PublicAttendance({ token }: { token: string }) {
           <div><span className="eyebrow">SCORECARD PESERTA</span><h3>Rekod skor latihan</h3></div>
           <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
         </div>
-        <p>Masukkan skor enam anak panah bagi setiap end. Jumlah end dan set dikira secara automatik. Skor akan dikunci selepas disahkan jurulatih.</p>
+        <p>Masukkan skor enam anak panah bagi setiap end. Setiap jarak mempunyai 2 set × 6 end (72 anak panah). Jumlah dikira secara automatik. Skor akan dikunci selepas disahkan jurulatih.</p>
         <div className="public-score-filters">
           <label>Sesi latihan
             <select value={scoreSessionId} onChange={(event) => setScoreSessionId(event.target.value)}>
@@ -808,7 +808,7 @@ export default function PublicAttendance({ token }: { token: string }) {
         {!scoreSessionId ? <p className="participant-module-note">Tiada sesi latihan tersedia untuk kem ini.</p> : (
           <>
             <div className="public-score-total-grid">
-              {[1, 2, 3, 4].map((setNumber) => {
+              {[1, 2].map((setNumber) => {
                 const completed = [1, 2, 3, 4, 5, 6].map((endNumber) =>
                   data.scoring_ends.find((item) =>
                     item.session_id === scoreSessionId && item.distance_m === scoreDistance &&
@@ -828,7 +828,7 @@ export default function PublicAttendance({ token }: { token: string }) {
               <table className="public-score-table">
                 <thead><tr><th>SET</th><th>END</th>{[1, 2, 3, 4, 5, 6].map((index) => <th key={index}>A{index}</th>)}<th>JUMLAH</th><th>STATUS</th><th></th></tr></thead>
                 <tbody>
-                  {[1, 2, 3, 4].flatMap((setNumber) => [1, 2, 3, 4, 5, 6].map((endNumber) => {
+                  {[1, 2].flatMap((setNumber) => [1, 2, 3, 4, 5, 6].map((endNumber) => {
                     const saved = data.scoring_ends.find((item) =>
                       item.session_id === scoreSessionId && item.distance_m === scoreDistance &&
                       item.set_number === setNumber && item.end_number === endNumber
