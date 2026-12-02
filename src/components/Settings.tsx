@@ -54,6 +54,7 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [selectedCampId, setSelectedCampId] = useState(defaultCampId);
@@ -78,9 +79,9 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
         return;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("profiles")
-        .select("display_name")
+        .select("display_name,role")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -89,6 +90,7 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
         setFeedback({ type: "error", text: `Gagal memuatkan profil: ${error.message}` });
       } else {
         const name = data?.display_name ?? "";
+        setIsAdmin(data?.role === "admin");
         setDisplayName(name);
         setSavedName(name);
       }
@@ -264,6 +266,10 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
   async function saveMeritRules(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || !selectedCampId) return;
+    if (!isAdmin) {
+      setFeedback({ type: "error", text: "Hanya Admin boleh mengubah peraturan merit KEM." });
+      return;
+    }
     const target = toInteger(meritForm.daily_arrow_target);
     const targetPoints = toInteger(meritForm.arrows_target_points);
     const belowPoints = 0;
@@ -503,16 +509,17 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
                       <h3>Peraturan mata merit</h3>
                     </div>
                   </header>
+                  {!isAdmin && <p className="settings-security-note">Paparan sahaja. Hanya Admin boleh mengubah sasaran dan peraturan merit KEM.</p>}
                   <form className="settings-form" onSubmit={saveMeritRules}>
                     <label>
                       Sasaran anak panah harian
-                      <input type="number" min="1" max="10000" step="1" required value={meritForm.daily_arrow_target} onChange={(event) => setMeritForm({ ...meritForm, daily_arrow_target: event.target.value })} />
+                      <input type="number" min="1" max="10000" step="1" required disabled={!isAdmin} value={meritForm.daily_arrow_target} onChange={(event) => setMeritForm({ ...meritForm, daily_arrow_target: event.target.value })} />
                       <small>Jumlah minimum anak panah untuk mencapai sasaran harian.</small>
                     </label>
                     <div className="settings-coordinate-grid">
                       <label>
                         Mata apabila capai sasaran
-                        <input type="number" min="-100" max="100" step="1" required value={meritForm.arrows_target_points} onChange={(event) => setMeritForm({ ...meritForm, arrows_target_points: event.target.value })} />
+                        <input type="number" min="-100" max="100" step="1" required disabled={!isAdmin} value={meritForm.arrows_target_points} onChange={(event) => setMeritForm({ ...meritForm, arrows_target_points: event.target.value })} />
                       </label>
                                   </div>
                     <p className="settings-security-note">Kurang daripada 250 anak panah: 0 mata. Lewat hadir: −1 mata. Kedua-dua nilai ini ditetapkan mengikut formula merit KEM.</p>
