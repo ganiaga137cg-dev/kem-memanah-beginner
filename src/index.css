@@ -1364,3 +1364,24 @@ button.program-action:hover { color: #173c30; }
 @media (max-width: 480px) {
   .public-jogging-time { gap: 8px; }
 }
+
+.public-score-merit {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  margin: 12px 0;
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--surface-muted, #f8fafc);
+}
+.public-score-merit > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.public-score-merit small {
+  color: var(--muted, #64748b);
+  line-height: 1.5;
+}
+.public-score-merit > strong {
+  font-size: 1.05rem;
+}
