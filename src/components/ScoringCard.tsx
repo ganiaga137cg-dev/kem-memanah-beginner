@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Json } from "../types/database";
 import { supabase } from "../lib/supabase";
+import { scoreDisplayName } from "../lib/participantNames";
 import "./ScoringCard.css";
 
 type CampOption = { id: string; camp_name: string };
@@ -404,7 +405,7 @@ export default function ScoringCard({
           <select value={participantId} onChange={(event) => setParticipantId(event.target.value)} disabled={!roster.length}>
             <option value="">Pilih pemanah</option>
             {roster.map((person) => (
-              <option key={person.id} value={person.id}>{person.full_name} ({person.participant_code})</option>
+              <option key={person.id} value={person.id}>{scoreDisplayName(person.full_name)} ({person.participant_code})</option>
             ))}
           </select>
         </label>
@@ -420,7 +421,7 @@ export default function ScoringCard({
           <div className="scoring-athlete-banner">
             <div>
               <span className="eyebrow">PEMANAH</span>
-              <strong>{selectedParticipant.full_name}</strong>
+              <strong>{scoreDisplayName(selectedParticipant.full_name)}</strong>
               <small>{selectedParticipant.participant_code} · {selectedCamp.camp_name}</small>
             </div>
             <div className="scoring-session-meta">
