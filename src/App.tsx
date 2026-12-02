@@ -85,6 +85,7 @@ type Participant = {
   id: string;
   participant_code: string;
   full_name: string;
+  nickname: string | null;
   gender: "lelaki" | "perempuan" | "tidak_dinyatakan" | null;
   birth_date: string | null;
   school_name: string | null;
@@ -203,6 +204,7 @@ function App() {
   const [arrowLoading, setArrowLoading] = useState(false);
   const [arrowReviewBusyId, setArrowReviewBusyId] = useState("");
   const [search, setSearch] = useState("");
+  const [nicknameEditor, setNicknameEditor] = useState<{ id: string; full_name: string; nickname: string } | null>(null);
 
   const [password, setPassword] = useState("");
 
@@ -215,6 +217,7 @@ function App() {
   });
   const [participantForm, setParticipantForm] = useState({
     full_name: "",
+    nickname: "",
     gender: "lelaki",
     birth_date: "",
     school_name: "",
@@ -260,7 +263,7 @@ function App() {
     if (!client) return;
     const [campResult, participantResult, memberResult, sessionResult, programResult] = await Promise.all([
       client.from("camps").select("*").order("start_date", { ascending: false }),
-      client.from("participants").select("id,participant_code,full_name,gender,birth_date,school_name,school_level,age_years,special_case,experience_level,shooting_distances,shooting_distance_note,shirt_size,previous_coach,meal_required,meal_fee_per_day").order("full_name"),
+      client.from("participants").select("id,participant_code,full_name,nickname,gender,birth_date,school_name,school_level,age_years,special_case,experience_level,shooting_distances,shooting_distance_note,shirt_size,previous_coach,meal_required,meal_fee_per_day").order("full_name"),
       client.from("camp_participants").select("id,camp_id,participant_id,registration_status"),
       client.from("training_sessions").select("id,camp_id,session_title,session_date,session_type,start_time,end_time,status,venue").order("session_date", { ascending: false }),
       client.from("camp_program_items").select("id,program_date,start_time,end_time,activity_title,activity_details,activity_category,display_order,is_parallel,camp_id").order("program_date").order("display_order"),
@@ -391,7 +394,7 @@ function App() {
     .filter((person): person is Participant => Boolean(person))
     .sort((a, b) => a.full_name.localeCompare(b.full_name));
   const filteredParticipants = participants.filter((person) =>
-    [person.full_name, person.participant_code, person.school_name ?? "", person.experience_level ?? ""].some((value) => value.toLowerCase().includes(search.toLowerCase())),
+    [person.full_name, person.nickname ?? "", person.participant_code, person.school_name ?? "", person.experience_level ?? ""].some((value) => value.toLowerCase().includes(search.toLowerCase())),
   );
   const arrowRoster = memberships
     .filter((item) => item.camp_id === selectedCampId && item.registration_status === "active")
@@ -463,6 +466,7 @@ function App() {
     setNotice("");
     const { error } = await client.from("participants").insert({
       full_name: participantForm.full_name.trim(),
+      nickname: participantForm.nickname.trim() || null,
       gender: participantForm.gender,
       birth_date: participantForm.birth_date || null,
       school_name: participantForm.school_name.trim() || null,
@@ -477,11 +481,37 @@ function App() {
       return;
     }
     setParticipantForm({
-      full_name: "", gender: "lelaki", birth_date: "", school_name: "",
+      full_name: "", nickname: "", gender: "lelaki", birth_date: "", school_name: "",
       school_level: "", guardian_name: "", guardian_phone: "", contact_phone: "",
     });
     setNotice("Peserta berjaya didaftarkan.");
     await loadWorkspace();
+  }
+
+  async function saveParticipantNickname(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || !nicknameEditor) return;
+    const selected = nicknameEditor;
+    const nickname = selected.nickname.trim();
+    if (nickname.length > 40) {
+      setNotice("Nama panggilan tidak boleh melebihi 40 aksara.");
+      return;
+    }
+    setBusy(true);
+    setNotice("");
+    const { error } = await client.from("participants")
+      .update({ nickname: nickname || null })
+      .eq("id", selected.id);
+    setBusy(false);
+    if (error) {
+      setNotice(`Nama panggilan tidak berjaya dikemas kini: ${error.message}`);
+      return;
+    }
+    setParticipants((current) => current.map((person) =>
+      person.id === selected.id ? { ...person, nickname: nickname || null } : person
+    ));
+    setNicknameEditor(null);
+    setNotice(`Nama panggilan profil ${selected.full_name} berjaya dikemas kini.`);
   }
 
   async function addParticipantToCamp(event: FormEvent<HTMLFormElement>) {
@@ -874,13 +904,14 @@ function App() {
               <div className="section-heading section-heading-top"><div><div className="eyebrow">PANGKALAN DATA</div><h2>Senarai peserta</h2></div><span className="module-count">{participants.length} PESERTA</span></div>
               <div className="search-wrap"><span>⌕</span><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Cari nama, ID atau sekolah…" /></div>
               {filteredParticipants.length === 0 ? <div className="empty-state"><div className="empty-icon">◎</div><strong>Tiada rekod peserta</strong><p>Daftar peserta baharu menggunakan borang di sebelah.</p></div> :
-                <div className="table-wrap"><table className="data-table"><thead><tr><th>ID PESERTA</th><th>NAMA</th><th>UMUR</th><th>SEKOLAH</th><th>PENGALAMAN</th><th>JARAK</th><th>BAJU</th><th>MAKAN</th></tr></thead><tbody>{filteredParticipants.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong>{person.previous_coach && <small className="table-subline">Coach: {person.previous_coach}</small>}{person.special_case && <small className="table-subline">Kes khas</small>}</td><td>{person.age_years ? person.age_years + " tahun" : "—"}</td><td>{person.school_name || "—"}<small className="table-subline">{person.school_level || ""}</small></td><td>{person.experience_level || "—"}</td><td>{person.shooting_distances?.length ? person.shooting_distances.join(", ") : person.shooting_distance_note || "—"}</td><td>{person.shirt_size || "—"}</td><td>{person.meal_required ? "Ya · RM" + Number(person.meal_fee_per_day ?? 0).toFixed(0) + "/hari" : "Bawa bekal"}</td></tr>)}</tbody></table></div>
+                <div className="table-wrap"><table className="data-table"><thead><tr><th>ID PESERTA</th><th>NAMA / PROFIL</th><th>UMUR</th><th>SEKOLAH</th><th>PENGALAMAN</th><th>JARAK</th><th>BAJU</th><th>MAKAN</th></tr></thead><tbody>{filteredParticipants.map((person) => <tr key={person.id}><td><span className="participant-code">{person.participant_code}</span></td><td><strong>{person.full_name}</strong><small className="table-subline">{person.nickname ? `Nama panggilan: ${person.nickname}` : "Nama panggilan belum ditetapkan"}</small><button type="button" className="subtle-button participant-nickname-edit" onClick={() => setNicknameEditor({ id: person.id, full_name: person.full_name, nickname: person.nickname ?? "" })}>Ubah nama panggilan</button>{person.previous_coach && <small className="table-subline">Coach: {person.previous_coach}</small>}{person.special_case && <small className="table-subline">Kes khas</small>}</td><td>{person.age_years ? person.age_years + " tahun" : "—"}</td><td>{person.school_name || "—"}<small className="table-subline">{person.school_level || ""}</small></td><td>{person.experience_level || "—"}</td><td>{person.shooting_distances?.length ? person.shooting_distances.join(", ") : person.shooting_distance_note || "—"}</td><td>{person.shirt_size || "—"}</td><td>{person.meal_required ? "Ya · RM" + Number(person.meal_fee_per_day ?? 0).toFixed(0) + "/hari" : "Bawa bekal"}</td></tr>)}</tbody></table></div>
               }
             </section>
             <aside className="side-form-card">
               <div className="eyebrow">PENDAFTARAN BAHARU</div><h3>Daftar peserta</h3><p>ID peserta akan dijana secara automatik oleh sistem.</p>
               <form className="form-stack" onSubmit={createParticipant}>
                 <label>Nama penuh<input required value={participantForm.full_name} onChange={(event) => setParticipantForm({ ...participantForm, full_name: event.target.value })} placeholder="Nama seperti dalam rekod" /></label>
+                <label>Nama panggilan <span className="optional">(pilihan)</span><input maxLength={40} value={participantForm.nickname} onChange={(event) => setParticipantForm({ ...participantForm, nickname: event.target.value })} placeholder="Contoh: Mujahid" /></label>
                 <label>Jantina<select value={participantForm.gender} onChange={(event) => setParticipantForm({ ...participantForm, gender: event.target.value })}><option value="lelaki">Lelaki</option><option value="perempuan">Perempuan</option><option value="tidak_dinyatakan">Tidak dinyatakan</option></select></label>
                 <label>Tarikh lahir<input type="date" value={participantForm.birth_date} onChange={(event) => setParticipantForm({ ...participantForm, birth_date: event.target.value })} /></label>
                 <label>Nama sekolah<input value={participantForm.school_name} onChange={(event) => setParticipantForm({ ...participantForm, school_name: event.target.value })} placeholder="Nama sekolah" /></label>
@@ -891,6 +922,27 @@ function App() {
                 <button className="primary-button" type="submit" disabled={busy}>{busy ? "Menyimpan…" : "Daftar peserta"}</button>
               </form>
             </aside>
+            {nicknameEditor && (
+              <div className="participant-profile-modal" role="presentation" onMouseDown={(event) => {
+                if (event.target === event.currentTarget && !busy) setNicknameEditor(null);
+              }}>
+                <section className="participant-profile-dialog" role="dialog" aria-modal="true" aria-labelledby="participant-nickname-title">
+                  <div className="participant-profile-dialog-top">
+                    <div><span className="eyebrow">PROFIL ATLET</span><h3 id="participant-nickname-title">Nama panggilan</h3></div>
+                    <button type="button" className="participant-profile-close" aria-label="Tutup" onClick={() => setNicknameEditor(null)} disabled={busy}>×</button>
+                  </div>
+                  <p className="participant-profile-fullname">{nicknameEditor.full_name}</p>
+                  <form className="form-stack" onSubmit={saveParticipantNickname}>
+                    <label>Nama panggilan<input autoFocus maxLength={40} value={nicknameEditor.nickname} onChange={(event) => setNicknameEditor({ ...nicknameEditor, nickname: event.target.value })} placeholder="Contoh: Mujahid" /></label>
+                    <small className="participant-profile-hint">Nama penuh dan ID peserta kekal seperti dalam rekod rasmi. Kosongkan ruangan ini untuk membuang nama panggilan.</small>
+                    <div className="participant-profile-actions">
+                      <button type="button" className="secondary-button" onClick={() => setNicknameEditor(null)} disabled={busy}>Batal</button>
+                      <button type="submit" className="primary-button" disabled={busy}>{busy ? "Menyimpan…" : "Simpan profil"}</button>
+                    </div>
+                  </form>
+                </section>
+              </div>
+            )}
           </div>
         )}
 
