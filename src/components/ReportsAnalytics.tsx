@@ -15,10 +15,11 @@ type RankingRow = {
   participant_id: string; participant_code: string; full_name: string; gender: string | null;
   merit_points: number; verified_end_count: number; verified_arrow_count: number; verified_score_total: number;
   average_arrow_score: number | null; er_matches_played: number; er_wins: number; er_win_rate: number | null;
-  er_set_points: number; rank_position: number | null;
+  er_set_points: number; rank_position: number | null; rank_male: number | null; rank_female: number | null;
 };
 type ParticipantReport = {
   participant_id: string; participant_code: string; full_name: string; nickname: string | null; gender: string;
+  rank_position: number | null; rank_male: number | null; rank_female: number | null;
   school_name: string; attendance_present: number; attendance_late: number; attendance_absent: number;
   attendance_excused: number; verified_arrows: number; pending_arrow_days: number;
   verified_score: number; verified_ends: number; er_matches: number; er_wins: number; merit_points: number;
@@ -143,10 +144,11 @@ export default function ReportsAnalytics({ camps, defaultCampId, currentUserId }
 
   const selectedCamp = camps.find((camp) => camp.id === campId);
   const activeIds = useMemo(
-    () => new Set(data.roster.filter((row) => row.registration_status === "active").map((row) => row.participant_id)),
+    () => new Set(data.roster.filter((row) => ["active", "completed"].includes(row.registration_status)).map((row) => row.participant_id)),
     [data.roster],
   );
   const participantById = useMemo(() => new Map(data.participants.map((item) => [item.id, item])), [data.participants]);
+  const rankingById = useMemo(() => new Map(data.rankings.map((item) => [item.participant_id, item])), [data.rankings]);
 
   const reportRows = useMemo<ParticipantReport[]>(() => {
     return [...activeIds].map((id) => {
@@ -159,8 +161,12 @@ export default function ReportsAnalytics({ camps, defaultCampId, currentUserId }
         item.participant_b_id !== null && ["completed", "walkover"].includes(item.status),
       );
       const ledger = data.merit.filter((item) => item.participant_id === id);
+      const ranking = rankingById.get(id);
       return {
         participant_id: id,
+        rank_position: ranking?.rank_position ?? null,
+        rank_male: ranking?.rank_male ?? null,
+        rank_female: ranking?.rank_female ?? null,
         participant_code: person?.participant_code ?? "",
         full_name: person?.full_name ?? "Peserta tidak ditemui",
         nickname: person?.nickname ?? null,
@@ -178,8 +184,8 @@ export default function ReportsAnalytics({ camps, defaultCampId, currentUserId }
         er_wins: matches.filter((item) => item.winner_participant_id === id).length,
         merit_points: sum(ledger.map((item) => item.points)),
       };
-    }).sort((a, b) => b.merit_points - a.merit_points || b.verified_score - a.verified_score || a.full_name.localeCompare(b.full_name));
-  }, [activeIds, participantById, data]);
+    }).sort((a, b) => (a.rank_position ?? Number.MAX_SAFE_INTEGER) - (b.rank_position ?? Number.MAX_SAFE_INTEGER) || a.full_name.localeCompare(b.full_name));
+  }, [activeIds, participantById, rankingById, data]);
 
   const activeCount = activeIds.size;
   const validSessions = data.sessions.filter((item) => item.status !== "cancelled").length;
