@@ -56,3 +56,138 @@ button,.primary-link { transition:all .2s ease; }
   .stat-card { padding:13px; }
   .stat-card strong { font-size:23px; }
 }
+
+
+/* JAPANESE SPORTS ANIME — KEM RECURVE KEDAH */
+:root {
+  --ink: #17233f;
+  --navy: #14264b;
+  --sakura: #ff8eaa;
+  --sky: #b9e5ff;
+  --paper: #fbfdff;
+  --line: #dce8f5;
+}
+body {
+  color: var(--ink);
+  background:
+    radial-gradient(ellipse at 88% 4%, rgba(255,157,185,.25), transparent 24rem),
+    radial-gradient(ellipse at 8% 18%, rgba(131,204,255,.24), transparent 28rem),
+    linear-gradient(160deg,#f5fbff 0%,#fff8fb 55%,#f3f8ff 100%);
+}
+.sidebar {
+  background: linear-gradient(165deg,#14264b 0%,#1b3b6b 62%,#285b85 100%);
+  box-shadow: 9px 0 34px rgba(20,38,75,.16);
+}
+.brand-mark {
+  color:#fff;
+  border:2px solid rgba(255,255,255,.65);
+  background:linear-gradient(145deg,#ff8eaa,#e85d83);
+  box-shadow:0 5px 0 #a83c65,0 10px 22px rgba(255,142,170,.28);
+  font-weight:1000;
+  letter-spacing:-1px;
+}
+.brand strong,.brand span { letter-spacing:.09em; }
+.nav-link { border-radius:13px; }
+.nav-link:hover { background:rgba(130,205,255,.17); transform:translateX(4px); }
+.nav-link.active {
+  background:linear-gradient(100deg,rgba(255,142,170,.28),rgba(130,205,255,.16));
+  box-shadow:inset 4px 0 #ff9ab5;
+}
+.main-panel { position:relative; overflow:hidden; }
+.main-panel::before {
+  content:"";
+  position:fixed;
+  pointer-events:none;
+  z-index:0;
+  width:360px;height:360px;right:-175px;top:95px;
+  border:24px solid rgba(105,178,232,.055);
+  border-radius:50%;
+  box-shadow:0 0 0 28px rgba(255,142,170,.035),0 0 0 58px rgba(105,178,232,.025);
+}
+.main-panel > * { position:relative; z-index:1; }
+.welcome-card {
+  position:relative;
+  overflow:hidden;
+  border:1px solid rgba(255,255,255,.35);
+  background:
+   linear-gradient(105deg,rgba(17,39,78,.97) 0%,rgba(28,82,130,.94) 55%,rgba(93,164,204,.88) 100%);
+  box-shadow:0 18px 40px rgba(26,70,119,.2);
+}
+.welcome-card::before,.welcome-card::after {
+  content:"✿";
+  position:absolute;
+  color:rgba(255,190,207,.9);
+  text-shadow:0 0 22px rgba(255,255,255,.4);
+  animation:anime-sakura-float 7s ease-in-out infinite;
+}
+.welcome-card::before { font-size:54px;right:34%;top:10%; }
+.welcome-card::after { font-size:30px;right:7%;top:66%;animation-delay:-2.5s; }
+.welcome-card h2 { text-shadow:0 3px 18px rgba(0,0,0,.18); }
+.welcome-tag { color:#ffdce6;font-weight:900;letter-spacing:.13em; }
+.target-art { opacity:.52;filter:drop-shadow(0 0 18px rgba(255,255,255,.28)); }
+.stat-card,.camp-list,.camp-card,.side-form-card,.detail-card,.attendance-panel,.table-wrap {
+  border:1px solid #dfebf7;
+  border-radius:18px;
+  box-shadow:0 8px 24px rgba(31,74,117,.07);
+  background:rgba(255,255,255,.9);
+}
+.stat-card { position:relative;overflow:hidden;transition:transform .25s,box-shadow .25s; }
+.stat-card::after {
+  content:"";
+  position:absolute;right:-19px;top:-22px;width:74px;height:74px;
+  border-radius:50%;background:rgba(255,142,170,.11);
+}
+.stat-card:hover,.camp-card:hover { transform:translateY(-5px) scale(1.01);box-shadow:0 16px 32px rgba(31,74,117,.13); }
+.stat-card strong { color:#245e9a; }
+.primary-button {
+  background:linear-gradient(110deg,#e85d83,#ff91aa 58%,#f6a4bd);
+  color:#fff;
+  border-radius:999px;
+  box-shadow:0 6px 0 #b84468,0 10px 20px rgba(232,93,131,.2);
+  font-weight:900;
+  transition:transform .18s,box-shadow .18s;
+}
+.primary-button:hover { transform:translateY(-2px);box-shadow:0 8px 0 #b84468,0 14px 24px rgba(232,93,131,.24); }
+.primary-button:active { transform:translateY(3px);box-shadow:0 2px 0 #b84468; }
+.primary-link { background:#fff0f5;color:#a83c65;border:1px solid #ffd0df; }
+input,select,textarea { border-radius:12px;border-color:#d8e6f3; }
+input:focus,select:focus,textarea:focus { border-color:#79b9e8;box-shadow:0 0 0 4px rgba(121,185,232,.16); }
+.camp-row:hover { background:#f1f8ff; }
+.camp-row-icon,.mini-avatar,.empty-icon { background:#e7f4ff;color:#285b85;border-radius:14px; }
+.login-art {
+  position:relative;overflow:hidden;
+  background:linear-gradient(145deg,#14264b 0%,#1d4e7c 58%,#559ac4 100%);
+}
+.login-art::after {
+ content:"";
+ position:absolute;inset:auto -8% -23% 24%;height:58%;
+ background:radial-gradient(ellipse,rgba(255,151,180,.23),transparent 68%);
+ pointer-events:none;
+}
+.login-target { opacity:.48;filter:drop-shadow(0 0 18px rgba(255,255,255,.25)); }
+.login-art-copy h1 { text-shadow:0 4px 24px rgba(0,0,0,.2); }
+.setup-card { border:1px solid #e0eaf5;box-shadow:0 18px 44px rgba(20,55,93,.12); }
+.page-footer { color:#617d9b; }
+@keyframes anime-sakura-float {
+  0%,100% { transform:translate3d(0,0,0) rotate(-8deg); }
+  35% { transform:translate3d(-16px,12px,0) rotate(8deg); }
+  70% { transform:translate3d(10px,22px,0) rotate(18deg); }
+}
+@keyframes anime-energy {
+  from { background-position:0 0; }
+  to { background-position:220px 0; }
+}
+.section-heading h2::after {
+ content:"";
+ display:block;
+ width:42px;height:3px;margin-top:7px;border-radius:9px;
+ background:linear-gradient(90deg,#ff8eaa,#78bce8);
+}
+@media(max-width:760px) {
+ .sidebar { background:linear-gradient(165deg,#14264b,#1c4775); }
+ .welcome-card { background:linear-gradient(145deg,#14264b,#28618e); }
+ .main-panel::before { width:220px;height:220px;right:-130px;top:120px; }
+}
+@media(prefers-reduced-motion:reduce) {
+ .welcome-card::before,.welcome-card::after { animation:none; }
+}
