@@ -5,7 +5,7 @@ import { scoreDisplayName } from "../lib/participantNames";
 import "./EliminationRound.css";
 
 type CampOption = { id: string; camp_name: string };
-type ParticipantOption = { id: string; full_name: string; participant_code: string };
+type ParticipantOption = { id: string; full_name: string; nickname: string | null; participant_code: string };
 type MembershipOption = { camp_id: string; participant_id: string; registration_status: string };
 type ERMatchStatus = "scheduled" | "in_progress" | "completed" | "walkover" | "cancelled";
 type ERMatch = {
@@ -717,8 +717,8 @@ async function loadMatches() {
                           </div>
                           <div className="elimination-end-players">
                             {([
-                              ["a", "Pemanah A", scoreDisplayName(playerA?.full_name ?? "Pemanah A")],
-                              ["b", "Pemanah B", scoreDisplayName(playerB?.full_name ?? "Pemanah B")],
+                              ["a", "Pemanah A", scoreDisplayName(playerA?.full_name ?? "Pemanah A", playerA?.nickname)],
+                              ["b", "Pemanah B", scoreDisplayName(playerB?.full_name ?? "Pemanah B", playerB?.nickname)],
                             ] as const).map(([side, label, name]) => (
                               <div className="elimination-end-player-input" key={side}>
                                 <label>{label} · {name}</label>
