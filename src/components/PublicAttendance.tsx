@@ -48,6 +48,22 @@ type ERSubmissionRecord = {
   arrow_scores: number[]; shoot_off_distance_mm: number | null; submitted_at: string;
 };
 type EROpponent = { id: string; full_name: string; participant_code: string };
+type ParticipantRanking = {
+  participant_id: string;
+  participant_code: string;
+  full_name: string;
+  gender: string | null;
+  merit_points: number;
+  verified_end_count: number;
+  verified_arrow_count: number;
+  verified_score_total: number;
+  average_arrow_score: number | null;
+  er_matches_played: number;
+  er_wins: number;
+  er_win_rate: number | null;
+  er_set_points: number;
+  rank_position: number | null;
+};
 type LookupResponse = {
   participant: { id: string; full_name: string; photo_url: string | null };
   camp: { id: string; camp_name: string; start_date: string; end_date: string | null; location: string | null };
@@ -59,12 +75,17 @@ type LookupResponse = {
   er_match_ends: ERMatchEndRecord[];
   er_submissions: ERSubmissionRecord[];
   er_opponents: EROpponent[];
+  rankings: ParticipantRanking[];
   merit_points: number;
   arrow_rule: { daily_arrow_target: number; arrows_target_points: number; arrows_below_points: number };
 };
 type PhotoUploadResponse = { uploaded: boolean; photo_url: string | null };
 type ArrowSubmitResponse = { submitted: boolean; record: ArrowCountRecord };
 type CheckinResponse = { already_confirmed: boolean; marked_at: string };
+
+function formatPoints(value: number) {
+  return value > 0 ? `+${value}` : String(value);
+}
 
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("ms-MY", {
@@ -807,11 +828,46 @@ export default function PublicAttendance({ token }: { token: string }) {
       </section>
     )}
     {activeTab === "ranking" && (
-      <section className="participant-coming-panel">
-        <span className="eyebrow">RANKING KESELURUHAN</span>
-        <h3>Kedudukan peserta</h3>
-        <p>Ranking akan menggabungkan prestasi dan mata merit berdasarkan peraturan kem.</p>
-        <span className="participant-module-note">Modul ranking akan dibuka dalam fasa pembangunan seterusnya.</span>
+      <section className="participant-coming-panel participant-ranking-panel">
+        <div className="public-score-heading">
+          <div><span className="eyebrow">RANKING KEM</span><h3>Kedudukan peserta</h3></div>
+          <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
+        </div>
+        <p>Kedudukan berdasarkan mata merit terkumpul. Jika seri, purata skor anak panah yang disahkan dan prestasi Elimination Round digunakan sebagai pemisah.</p>
+        {(() => {
+          const mine = data.rankings.find((item) => item.participant_id === data.participant.id);
+          return mine ? <div className="public-ranking-mine">
+            <span>KEDUDUKAN ANDA</span>
+            <strong>{mine.rank_position === null ? "Belum ada rekod" : `#${mine.rank_position}`}</strong>
+            <small>{formatPoints(mine.merit_points)} mata merit</small>
+          </div> : null;
+        })()}
+        {data.rankings.length === 0 ? <p className="participant-module-note">Belum ada peserta aktif untuk dipaparkan.</p> : (
+          <div className="public-ranking-list">
+            {data.rankings.map((item) => (
+              <article className={item.participant_id === data.participant.id ? "public-ranking-item public-ranking-item-mine" : "public-ranking-item"} key={item.participant_id}>
+                <span className="public-ranking-position">{item.rank_position === null ? "—" : `#${item.rank_position}`}</span>
+                <div className="public-ranking-person">
+                  <strong>{item.full_name}</strong>
+                  <small>{item.participant_code}</small>
+                </div>
+                <div className="public-ranking-merit">
+                  <strong>{item.merit_points > 0 ? `+${item.merit_points}` : item.merit_points}</strong>
+                  <small>mata merit</small>
+                </div>
+                <div className="public-ranking-performance">
+                  <strong>{item.average_arrow_score === null ? "—" : `${Number(item.average_arrow_score).toFixed(2)}/10`}</strong>
+                  <small>purata skor</small>
+                </div>
+                <div className="public-ranking-er">
+                  <strong>{item.er_wins}/{item.er_matches_played}</strong>
+                  <small>menang ER</small>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+        <small className="participant-module-note">Scorecard hanya dikira selepas disahkan jurulatih. Perlawanan BYE tidak dikira sebagai kemenangan ER.</small>
       </section>
     )}
     {notice && <div className="public-notice public-notice-success">{notice}</div>}
