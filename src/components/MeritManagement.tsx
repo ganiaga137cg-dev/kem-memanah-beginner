@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import { scoreDisplayName } from "../lib/participantNames";
 import "./MeritManagement.css";
@@ -18,21 +19,6 @@ type JoggingRow = {
 };
 type StaffProfile = { id: string; display_name: string; access_enabled: boolean; role: "admin" | "coach"; can_view_merit_reports: boolean };
 type ReportRow = { id: string; version_number: number; snapshot: Record<string, unknown>; generated_at: string };
-
-const eventLabels: Record<string, string> = {
-  attendance_present: "Kehadiran",
-  attendance_punctual: "Tepat masa",
-  attendance_late: "Lewat",
-  attendance_absent: "Tidak hadir",
-  late: "Lewat",
-  arrows_target_met: "250 anak panah",
-  arrows_below_target: "Anak panah bawah sasaran",
-  scoring_points: "Scoring",
-  er_points: "Ranking ER",
-  jogging_points: "Jogging",
-  coach_assessment: "Penilaian jurulatih",
-  manual_adjustment: "Pelarasan manual",
-};
 
 function pointsLabel(value: number) {
   return value > 0 ? `+${value}` : String(value);
@@ -188,7 +174,7 @@ export default function MeritManagement({
     await loadData();
   }
 
-  async function submitAssessment(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAssessment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client || !profile || !participantId) return;
     const score = Number(rating);
@@ -213,7 +199,7 @@ export default function MeritManagement({
     await loadData();
   }
 
-  async function submitAdjustment(event: React.FormEvent<HTMLFormElement>) {
+  async function submitAdjustment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!client || !isAdmin || !adjustParticipantId) return;
     const points = Number(adjustPoints);
