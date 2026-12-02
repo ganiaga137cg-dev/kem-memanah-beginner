@@ -51,8 +51,6 @@ type EndDraft = {
   distanceB: string;
 };
 type NextEnd = { endNumber: number; isShootOff: boolean };
-type SupabaseClient = NonNullable<typeof supabase>;
-
 const STAGES = [
   "Pusingan 16",
   "Suku Akhir",
@@ -97,10 +95,6 @@ function emptyDraft(isShootOff: boolean): EndDraft {
     distanceA: "",
     distanceB: "",
   };
-}
-
-function scoreArray(value: Json): number[] {
-  return Array.isArray(value) ? value.map((item) => Number(item)) : [];
 }
 
 function endDescription(end: ERMatchEnd) {
