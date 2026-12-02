@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Json } from "../types/database";
 import { supabase } from "../lib/supabase";
+import { scoreDisplayName } from "../lib/participantNames";
 import "./EliminationRound.css";
 
 type CampOption = { id: string; camp_name: string };
@@ -716,8 +717,8 @@ async function loadMatches() {
                           </div>
                           <div className="elimination-end-players">
                             {([
-                              ["a", "Pemanah A", playerA?.full_name ?? "Pemanah A"],
-                              ["b", "Pemanah B", playerB?.full_name ?? "Pemanah B"],
+                              ["a", "Pemanah A", scoreDisplayName(playerA?.full_name ?? "Pemanah A")],
+                              ["b", "Pemanah B", scoreDisplayName(playerB?.full_name ?? "Pemanah B")],
                             ] as const).map(([side, label, name]) => (
                               <div className="elimination-end-player-input" key={side}>
                                 <label>{label} · {name}</label>
