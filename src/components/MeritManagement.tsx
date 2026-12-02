@@ -167,6 +167,7 @@ export default function MeritManagement({
     overall?: RankingRow[];
     male?: RankingRow[];
     female?: RankingRow[];
+    merit_breakdown?: { participant_id: string; event_type: string; points: number }[];
   } | undefined;
   const visibleRankings = useMemo(() => rankings
     .filter((item) => category === "all" || item.gender === category)
@@ -302,6 +303,10 @@ export default function MeritManagement({
     const rows: unknown[][] = [["Kategori", "Kedudukan", "ID Atlet", "Nama", "Jumlah Merit"]];
     for (const [label, items, rankOf] of sections) {
       for (const item of items) rows.push([label, rankOf(item), item.participant_code, item.full_name, item.merit_points]);
+    }
+    rows.push([], ["Pecahan Merit"], ["ID Atlet", "Komponen", "Mata"]);
+    for (const item of reportSnapshot.merit_breakdown ?? []) {
+      rows.push([item.participant_id, eventLabel(item.event_type), item.points]);
     }
     downloadCsv(`laporan-akhir-${reportSnapshot.camp?.camp_name ?? selectedCamp?.camp_name ?? "kem"}-v${selectedReport?.version_number ?? 1}.csv`, rows);
   }
@@ -505,6 +510,20 @@ export default function MeritManagement({
                       </table></div>
                     </div>
                   ))}
+                  <div className="merit-report-section">
+                    <h4>Pecahan merit mengikut komponen</h4>
+                    <div className="table-wrap"><table className="data-table">
+                      <thead><tr><th>ATLET</th><th>KOMPONEN</th><th>JUMLAH MERIT</th></tr></thead>
+                      <tbody>{(reportSnapshot.merit_breakdown ?? []).map((item, index) => {
+                        const athlete = participantById.get(item.participant_id);
+                        return <tr key={item.participant_id + item.event_type + index}>
+                          <td>{athlete ? scoreDisplayName(athlete.full_name, athlete.nickname) : item.participant_id.slice(0, 8)}</td>
+                          <td>{eventLabel(item.event_type)}</td>
+                          <td>{pointsLabel(item.points)}</td>
+                        </tr>;
+                      })}</tbody>
+                    </table></div>
+                  </div>
                 </div>
               )}
             </>
