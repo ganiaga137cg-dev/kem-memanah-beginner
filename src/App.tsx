@@ -680,7 +680,7 @@ function App() {
   }
 
   if (!authReady) {
-    return <div className="loading-screen"><div className="loading-mark">KB</div><p>Memulakan sistem…</p></div>;
+    return <div className="loading-screen"><div className="loading-mark">KRK</div><p>Memulakan sistem…</p></div>;
   }
 
   if (!isSupabaseConfigured || !client) {
@@ -688,7 +688,7 @@ function App() {
       <div className="setup-screen">
         <div className="setup-card">
           <div className="brand-mark setup-mark">KB</div>
-          <p className="eyebrow">KEM MEMANAH BEGINNER</p>
+          <p className="eyebrow">KEM RECURVE KEDAH</p>
           <h1>Sambungan Supabase belum ditetapkan</h1>
           <p>Masukkan URL projek dan publishable key Supabase ke dalam pemboleh ubah persekitaran sebelum menjalankan aplikasi.</p>
           <code>VITE_SUPABASE_URL</code>
@@ -715,7 +715,7 @@ function App() {
   }
 
   if (session && (!accessCheckReady || accessAllowed === null)) {
-    return <div className="loading-screen"><div className="loading-mark">KB</div><p>Menyemak akses akaun…</p></div>;
+    return <div className="loading-screen"><div className="loading-mark">KRK</div><p>Menyemak akses akaun…</p></div>;
   }
 
   if (session && accessAllowed === false) {
@@ -723,7 +723,7 @@ function App() {
       <div className="setup-screen">
         <div className="setup-card access-card">
           <div className="brand-mark setup-mark">KB</div>
-          <p className="eyebrow">KEM MEMANAH BEGINNER</p>
+          <p className="eyebrow">KEM RECURVE KEDAH</p>
           <h1>Akses belum diaktifkan</h1>
           <p>Akaun <strong>{session.user.email}</strong> telah berjaya log masuk, tetapi belum diberi kebenaran untuk melihat data kem. Minta pentadbir mengaktifkan akses akaun ini di Supabase.</p>
           <button className="primary-button" type="button" onClick={handleSignOut}>Log keluar</button>
@@ -736,7 +736,7 @@ function App() {
     return (
       <div className="login-screen">
         <div className="login-art">
-          <div className="brand brand-login"><div className="brand-mark">KB</div><div><strong>KEM MEMANAH</strong><span>BEGINNER</span></div></div>
+          <div className="brand brand-login"><div className="brand-mark">KRK</div><div><strong>KEM RECURVE</strong><span>KEDAH</span></div></div>
           <div className="login-art-copy">
             <span>LATIHAN • DISIPLIN • PRESTASI</span>
             <h1>Mulakan langkah<br />sebagai pemanah.</h1>
@@ -780,8 +780,8 @@ function App() {
     <main className="app-shell">
       <aside className="sidebar">
         <div className="brand">
-          <div className="brand-mark">KB</div>
-          <div><strong>KEM MEMANAH</strong><span>BEGINNER</span></div>
+          <div className="brand-mark">KRK</div>
+          <div><strong>KEM RECURVE</strong><span>KEDAH</span></div>
         </div>
         <div className="sidebar-caption">RUANG KERJA PENGURUSAN</div>
         <nav className="navigation" aria-label="Menu utama">
@@ -855,7 +855,7 @@ function App() {
                     <span className="program-series">SIRI 01</span>
                     <h3>Kem Recurve Siri 1</h3>
                     <div className="program-date-large"><span className="date-icon">▦</span><span>8–12 Disember 2026</span></div>
-                    <p>Program latihan asas recurve untuk peserta kem memanah beginner.</p>
+                    <p>Program latihan dan pembangunan atlet recurve Kedah.</p>
                   </div>
                   <button className="program-action" type="button" onClick={() => {
                     const featuredCamp = camps.find((camp) => camp.camp_code === "KMB-REC-2026-S1" || camp.camp_name === "Kem Recurve Siri 1");
@@ -936,7 +936,7 @@ function App() {
             <aside className="side-form-card">
               <div className="eyebrow">PENDAFTARAN BAHARU</div><h3>Daftar kem baharu</h3><p>Masukkan maklumat asas untuk mewujudkan satu siri kem.</p>
               <form className="form-stack" onSubmit={createCamp}>
-                <label>Nama kem<input required value={campForm.camp_name} onChange={(event) => setCampForm({ ...campForm, camp_name: event.target.value })} placeholder="Contoh: Kem Memanah Beginner Siri 1" /></label>
+                <label>Nama kem<input required value={campForm.camp_name} onChange={(event) => setCampForm({ ...campForm, camp_name: event.target.value })} placeholder="Contoh: Kem Recurve Kedah Siri 1" /></label>
                 <label>Kod kem <span className="optional">(pilihan)</span><input value={campForm.camp_code} onChange={(event) => setCampForm({ ...campForm, camp_code: event.target.value })} placeholder="Contoh: KMB-01" /></label>
                 <label>Lokasi<input value={campForm.location} onChange={(event) => setCampForm({ ...campForm, location: event.target.value })} placeholder="Lokasi kem" /></label>
                 <label>Tarikh mula<input type="date" required value={campForm.start_date} onChange={(event) => setCampForm({ ...campForm, start_date: event.target.value })} /></label>
@@ -1179,7 +1179,7 @@ function App() {
             <section className="qr-modal">
               <button className="qr-modal-close" type="button" onClick={() => setQrCard(null)}>Tutup ✕</button>
               <div className="qr-print-card">
-                <div className="qr-print-brand">KEM MEMANAH BEGINNER</div>
+                <div className="qr-print-brand">KEM RECURVE KEDAH</div>
                 <div className="qr-print-camp">{qrCard.campName}</div>
                 <h2>{qrCard.fullName}</h2>
                 <div className="qr-print-id">{qrCard.participantCode}</div>
@@ -1196,7 +1196,7 @@ function App() {
           </div>
         )}
 
-        <footer className="page-footer"><span>KEM MEMANAH BEGINNER</span><span>FASA 1 · PENGURUSAN KEM & PESERTA</span></footer>
+        <footer className="page-footer"><span>KEM RECURVE KEDAH</span><span>FASA 1 · PENGURUSAN KEM & PESERTA</span></footer>
       </section>
     </main>
   );
