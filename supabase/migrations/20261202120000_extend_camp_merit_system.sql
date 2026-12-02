@@ -597,7 +597,39 @@ after insert or update or delete on public.er_matches
 for each row execute function public.sync_er_ranking_merit();
 
 revoke update on public.profiles from authenticated;
-grant update (display_name, updated_at, role, can_view_merit_reports, access_enabled) on public.profiles to authenticated;
+grant update (display_name, updated_at) on public.profiles to authenticated;
+
+create or replace function public.admin_update_staff_access(
+  p_user_id uuid,
+  p_role text,
+  p_can_view_merit_reports boolean,
+  p_access_enabled boolean
+)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  if not private.is_kem_admin() then
+    raise exception 'Hanya Admin boleh mengurus akses staf.' using errcode = '42501';
+  end if;
+  if p_role not in ('admin', 'coach') then
+    raise exception 'Peranan staf tidak sah.' using errcode = '22023';
+  end if;
+  update public.profiles
+  set role = p_role,
+      can_view_merit_reports = case when p_role = 'admin' then false else coalesce(p_can_view_merit_reports, false) end,
+      access_enabled = coalesce(p_access_enabled, false)
+  where id = p_user_id;
+  if not found then
+    raise exception 'Akaun staf tidak ditemui.' using errcode = 'P0002';
+  end if;
+end;
+$;
+
+revoke all on function public.admin_update_staff_access(uuid, text, boolean, boolean) from public, anon;
+grant execute on function public.admin_update_staff_access(uuid, text, boolean, boolean) to authenticated;
 
 create table if not exists public.camp_final_merit_reports (
   id uuid primary key default gen_random_uuid(),
