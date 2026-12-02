@@ -1,0 +1,110 @@
+.merit-management-panel {
+  display: grid;
+  gap: 20px;
+}
+.merit-heading-actions,
+.merit-card-heading,
+.merit-review-actions,
+.merit-report-list article {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.merit-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.merit-summary-grid article {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 14px;
+  background: var(--surface, #fff);
+  display: grid;
+  gap: 6px;
+}
+.merit-summary-grid article span {
+  color: var(--muted, #64748b);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .05em;
+}
+.merit-summary-grid article strong {
+  font-size: 25px;
+  line-height: 1.1;
+}
+.merit-summary-grid article small,
+.merit-report-list small {
+  color: var(--muted, #64748b);
+}
+.merit-card {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border, #e5e7eb);
+  border-radius: 16px;
+  background: var(--surface, #fff);
+}
+.merit-card h3 { margin: 4px 0 8px; }
+.merit-card-heading { margin-bottom: 14px; }
+.merit-category-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 16px;
+}
+.merit-category-tabs button {
+  border: 1px solid var(--border, #dbe1e8);
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  padding: 9px 14px;
+  font: inherit;
+  cursor: pointer;
+}
+.merit-category-tabs button.active {
+  background: var(--accent-soft, #eaf2ff);
+  border-color: var(--accent, #2563eb);
+  color: var(--accent-strong, #1d4ed8);
+  font-weight: 700;
+}
+.merit-work-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.merit-coach-note { min-width: 150px; max-width: 220px; }
+.merit-status {
+  display: inline-flex;
+  border-radius: 999px;
+  padding: 5px 9px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.merit-status-pending { background: #fff7ed; color: #9a3412; }
+.merit-status-approved { background: #ecfdf5; color: #166534; }
+.merit-status-rejected { background: #fef2f2; color: #991b1b; }
+.merit-review-actions { justify-content: flex-start; flex-wrap: wrap; }
+.merit-access-toggle { display: inline-flex; align-items: center; gap: 8px; }
+.merit-report-list { display: grid; gap: 10px; }
+.merit-report-list article {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border, #e5e7eb);
+}
+.merit-report-list article:last-child { border-bottom: 0; }
+.merit-report-list article > div { display: grid; gap: 4px; }
+@media (max-width: 900px) {
+  .merit-summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .merit-work-grid { grid-template-columns: 1fr; }
+  .merit-card { padding: 14px; }
+  .merit-card-heading { align-items: flex-start; }
+  .merit-heading-actions { flex-wrap: wrap; justify-content: flex-end; }
+  .merit-summary-grid article strong { font-size: 21px; }
+  .merit-report-list article { align-items: flex-start; flex-direction: column; }
+  .merit-review-actions .primary-button,
+  .merit-review-actions .subtle-button { min-height: 38px; }
+}
