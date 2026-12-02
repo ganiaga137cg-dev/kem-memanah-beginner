@@ -68,7 +68,7 @@ async function getParticipantByToken(token: string) {
   const [membershipResult, participantResult, campResult, configResult] = await Promise.all([
     admin.from("camp_participants").select("registration_status")
       .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id).maybeSingle(),
-    admin.from("participants").select("full_name")
+    admin.from("participants").select("full_name,nickname")
       .eq("id", savedToken.participant_id).maybeSingle(),
     admin.from("camps").select("camp_name,start_date,end_date,status,location")
       .eq("id", savedToken.camp_id).maybeSingle(),
@@ -167,7 +167,7 @@ Deno.serve(async (req: Request) => {
             .select("id,match_id,participant_id,end_number,is_shoot_off,arrow_scores,shoot_off_distance_mm,submitted_at")
             .in("match_id", matchIds).eq("participant_id", savedToken.participant_id).order("end_number"),
           opponentIds.length
-            ? admin.from("participants").select("id,full_name,participant_code").in("id", opponentIds)
+            ? admin.from("participants").select("id,full_name,nickname,participant_code").in("id", opponentIds)
             : Promise.resolve({ data: [], error: null }),
         ]);
         if (erEndsResult.error || ownSubmissionsResult.error || opponentsResult.error) {
@@ -195,7 +195,7 @@ Deno.serve(async (req: Request) => {
         };
       });
       return json({
-        participant: { id: savedToken.participant_id, full_name: participant.full_name, photo_url: photoUrl },
+        participant: { id: savedToken.participant_id, full_name: participant.full_name, nickname: participant.nickname, photo_url: photoUrl },
         camp: { id: savedToken.camp_id, camp_name: camp.camp_name, start_date: camp.start_date, end_date: camp.end_date, location: camp.location },
         sessions,
         program: programResult.data ?? [],
