@@ -24,7 +24,7 @@ create index if not exists jogging_participant_distance_idx on public.participan
 
 alter table public.participant_merit_ledger drop constraint if exists participant_merit_ledger_event_type_check;
 alter table public.participant_merit_ledger add constraint participant_merit_ledger_event_type_check
-  check (event_type in ('late','arrows_target_met','arrows_below_target','scoring_points','er_points','manual_adjustment','jogging_points'));
+  check (event_type in ('late','arrows_target_met','arrows_below_target','scoring_points','er_points','manual_adjustment','jogging_points','coach_assessment'));
 
 create or replace function public.sync_jogging_merit()
 returns trigger language plpgsql security invoker set search_path = ''
