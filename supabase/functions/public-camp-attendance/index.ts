@@ -102,7 +102,8 @@ Deno.serve(async (req: Request) => {
     const { savedToken, participant, camp, config } = identity;
 
     if (action === "lookup") {
-      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult, scoreRowsResult, matchesResult] = await Promise.all([
+      const announcementNow = new Date().toISOString();
+      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult, scoreRowsResult, matchesResult, announcementsResult = await Promise.all([
         admin.from("training_sessions").select("id,session_title,session_date,start_time,status")
           .eq("camp_id", savedToken.camp_id).order("session_date", { ascending: true }).order("start_time", { ascending: true }),
         admin.from("attendance").select("session_id,marked_at")
@@ -127,9 +128,18 @@ Deno.serve(async (req: Request) => {
           .eq("camp_id", savedToken.camp_id)
           .or(`participant_a_id.eq.${savedToken.participant_id},participant_b_id.eq.${savedToken.participant_id}`)
           .order("stage_name").order("match_number"),
+
+        admin.from("camp_announcements")
+          .select("id,title,message,category,publish_at,expires_at")
+          .eq("camp_id", savedToken.camp_id)
+          .eq("is_published", true)
+          .lte("publish_at", announcementNow)
+          .or("expires_at.is.null,expires_at.gt." + announcementNow)
+          .order("publish_at", { ascending: false })
+          .limit(20),
       ]);
       if (sessionsResult.error || attendanceResult.error || programResult.error || participantPhotoResult.error ||
-          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error) {
+          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error || announcementsResult.error) {
         return json({ error: "Maklumat peserta, jadual atau rekod latihan gagal dimuatkan." }, 500);
       }
       const rankingsResult = await admin.from("camp_participant_rankings")
@@ -196,6 +206,7 @@ Deno.serve(async (req: Request) => {
         er_submissions: ownErSubmissions,
         er_opponents: opponents,
         rankings: rankingsResult.data ?? [],
+        announcements: announcementsResult.data ?? [],
         merit_points: (meritLedgerResult.data ?? []).reduce((sum, item) => sum + Number(item.points ?? 0), 0),
         arrow_rule: {
           daily_arrow_target: meritRulesResult.data?.daily_arrow_target ?? 250,
