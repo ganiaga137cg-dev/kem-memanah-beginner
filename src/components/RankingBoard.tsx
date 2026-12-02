@@ -14,6 +14,10 @@ type RankingBoardProps = {
 function formatPoints(value: number) {
   return value > 0 ? `+${value}` : String(value);
 }
+function rankFor(row: RankingRow, genderFilter: string) {
+  return genderFilter === "lelaki" ? row.rank_male
+    : genderFilter === "perempuan" ? row.rank_female : row.rank_position;
+}
 
 export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps) {
   const client = supabase;
@@ -72,15 +76,9 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
     return () => { active = false; };
   }, [client, campId]);
 
-  const rankFor = (row: RankingRow) => genderFilter === "lelaki"
-    ? row.rank_male
-    : genderFilter === "perempuan"
-      ? row.rank_female
-      : row.rank_position;
-
   const sortedRows = useMemo(() => [...rows].sort((a, b) => {
-    const rankA = rankFor(a);
-    const rankB = rankFor(b);
+    const rankA = rankFor(a, genderFilter);
+    const rankB = rankFor(b, genderFilter);
     if (rankA === null && rankB !== null) return 1;
     if (rankB === null && rankA !== null) return -1;
     return (rankA ?? Number.MAX_SAFE_INTEGER) - (rankB ?? Number.MAX_SAFE_INTEGER) ||
@@ -94,10 +92,10 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
     return matchesSearch && matchesGender;
   }), [sortedRows, search, genderFilter, nicknameById]);
 
-  const rankedCount = rows.filter((row) => rankFor(row) !== null).length;
+  const rankedCount = rows.filter((row) => rankFor(row, genderFilter) !== null).length;
   const verifiedArrowCount = rows.reduce((sum, row) => sum + row.verified_arrow_count, 0);
   const totalMerit = rows.reduce((sum, row) => sum + row.merit_points, 0);
-  const topThree = sortedRows.filter((row) => rankFor(row) !== null).slice(0, 3);
+  const topThree = sortedRows.filter((row) => rankFor(row, genderFilter) !== null).slice(0, 3);
 
   return (
     <section className="attendance-panel ranking-panel">
@@ -153,7 +151,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
             <div className="ranking-podium" aria-label="Tiga kedudukan teratas">
               {topThree.map((row) => (
                 <article className={`ranking-podium-card ranking-podium-${row.rank_position}`} key={row.participant_id}>
-                  <span>{rankFor(row) === 1 ? "KEDUDUKAN 1" : rankFor(row) === 2 ? "KEDUDUKAN 2" : "KEDUDUKAN 3"}</span>
+                  <span>{rankFor(row, genderFilter) === 1 ? "KEDUDUKAN 1" : rankFor(row, genderFilter) === 2 ? "KEDUDUKAN 2" : "KEDUDUKAN 3"}</span>
                   <strong>{scoreDisplayName(row.full_name, nicknameById[row.participant_id])}</strong>
                   <small>{row.full_name}</small><small>{row.participant_code}</small>
                   <b>{formatPoints(row.merit_points)} mata merit</b>
@@ -176,9 +174,9 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
                 </tr></thead>
                 <tbody>
                   {visibleRows.map((row) => {
-                    const hasRecord = rankFor(row) !== null;
+                    const hasRecord = rankFor(row, genderFilter) !== null;
                     return <tr key={row.participant_id}>
-                      <td>{hasRecord ? <span className={(rankFor(row) ?? 99) <= 3 ? "ranking-position ranking-position-top" : "ranking-position"}>#{rankFor(row)}</span> : <span className="ranking-unranked">—</span>}</td>
+                      <td>{hasRecord ? <span className={(rankFor(row, genderFilter) ?? 99) <= 3 ? "ranking-position ranking-position-top" : "ranking-position"}>#{rankFor(row, genderFilter)}</span> : <span className="ranking-unranked">—</span>}</td>
                       <td><strong>{scoreDisplayName(row.full_name, nicknameById[row.participant_id])}</strong><small className="table-subline">{row.full_name}</small><small className="table-subline">{row.participant_code}</small></td>
                       <td><strong className={row.merit_points < 0 ? "ranking-negative" : "ranking-points"}>{formatPoints(row.merit_points)}</strong></td>
                       <td>{row.average_arrow_score === null ? "—" : <strong>{Number(row.average_arrow_score).toFixed(2)} / 10</strong>}</td>
