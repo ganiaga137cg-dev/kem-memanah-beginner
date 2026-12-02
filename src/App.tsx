@@ -1003,7 +1003,7 @@ function App() {
                     const record = arrowRecordsByParticipant.get(person.id);
                     return <tr key={person.id}>
                       <td><span className="participant-code">{person.participant_code}</span></td>
-                      <td><strong>{person.full_name}</strong></td>
+                      <td><strong>{scoreDisplayName(person.full_name, person.nickname)}</strong><small className="table-subline">{person.full_name}</small></td>
                       <td>{record ? <strong>{record.total_arrows}</strong> : "—"}</td>
                       <td>{record?.participant_note || "—"}</td>
                       <td>{record ? <span className={"arrow-status arrow-status-" + record.status}>{record.status === "submitted" ? "Menunggu" : record.status === "verified" ? "Disahkan" : "Ditolak"}</span> : <span className="muted-copy">Belum hantar</span>}</td>
