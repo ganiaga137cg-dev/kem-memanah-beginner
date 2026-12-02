@@ -9,6 +9,7 @@ type RankingRow = Tables<"camp_participant_rankings">;
 type RankingBoardProps = {
   camps: CampOption[];
   defaultCampId: string;
+  currentUserId: string;
 };
 
 function formatPoints(value: number) {
@@ -19,8 +20,8 @@ function rankFor(row: RankingRow, genderFilter: string) {
     : genderFilter === "perempuan" ? row.rank_female : row.rank_position;
 }
 
-export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps) {
-  const client = supabase;
+export default function RankingBoard({ camps, defaultCampId, currentUserId }: RankingBoardProps) {
+  const client = supabase as any;
   const [campId, setCampId] = useState(defaultCampId);
   const [rows, setRows] = useState<RankingRow[]>([]);
   const [nicknameById, setNicknameById] = useState<Record<string, string>>({});
@@ -28,6 +29,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [genderFilter, setGenderFilter] = useState("all");
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   const selectedCamp = camps.find((item) => item.id === campId);
 
@@ -43,9 +45,26 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
     }
     setLoading(true);
     setError("");
-    const { data, error: queryError } = await client.from("camp_participant_rankings")
-      .select("*")
-      .eq("camp_id", campId);
+    const { data: profile, error: profileError } = await client.from("profiles")
+      .select("access_enabled,role,can_view_merit_reports")
+      .eq("id", currentUserId).maybeSingle();
+    if (activeCheck && !activeCheck()) return;
+    if (profileError) {
+      setAuthorized(false);
+      setError(`Akses laporan tidak dapat disemak: ${profileError.message}`);
+      setLoading(false);
+      return;
+    }
+    const hasAccess = Boolean(profile?.access_enabled) &&
+      (profile?.role === "admin" || profile?.can_view_merit_reports === true);
+    setAuthorized(hasAccess);
+    if (!hasAccess) {
+      setRows([]);
+      setNicknameById({});
+      setLoading(false);
+      return;
+    }
+    const { data, error: queryError } = await client.rpc("get_camp_participant_rankings", { p_camp_id: campId });
     if (activeCheck && !activeCheck()) return;
     if (queryError) {
       setRows([]);
@@ -74,7 +93,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
     let active = true;
     void loadRanking(() => active);
     return () => { active = false; };
-  }, [client, campId]);
+  }, [client, campId, currentUserId]);
 
   const sortedRows = useMemo(() => [...rows].sort((a, b) => {
     const rankA = rankFor(a, genderFilter);
@@ -96,6 +115,12 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
   const verifiedArrowCount = rows.reduce((sum, row) => sum + row.verified_arrow_count, 0);
   const totalMerit = rows.reduce((sum, row) => sum + row.merit_points, 0);
   const topThree = sortedRows.filter((row) => rankFor(row, genderFilter) !== null).slice(0, 3);
+
+  if (authorized === false) {
+    return <section className="attendance-panel ranking-panel">
+      <div className="empty-state"><strong>Akses laporan merit terhad</strong><p>Ranking penuh hanya boleh dilihat oleh Admin dan jurulatih yang diberi akses laporan.</p></div>
+    </section>;
+  }
 
   return (
     <section className="attendance-panel ranking-panel">
