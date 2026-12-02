@@ -750,7 +750,7 @@ base as (
     coalesce(sc.verified_score_total, 0) as verified_score_total,
     coalesce(ars.verified_arrow_score_sum, 0) as verified_arrow_score_sum,
     case when coalesce(sc.verified_arrow_count, 0) > 0
-      then round(sc.verified_arrow_score_sum::numeric / sc.verified_arrow_count::numeric, 2)
+      then round(ars.verified_arrow_score_sum::numeric / sc.verified_arrow_count::numeric, 2)
       else null::numeric end as average_arrow_score,
     coalesce(em.er_matches_played, 0) as er_matches_played,
     coalesce(em.er_wins, 0) as er_wins,
