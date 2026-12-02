@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_logs: {
+        Row: {
+          id: number
+          table_name: string
+          record_id: string
+          camp_id: string | null
+          action: string
+          actor_id: string | null
+          changed_fields: string[]
+          occurred_at: string
+        }
+        Insert: {
+          id?: number
+          table_name: string
+          record_id: string
+          camp_id?: string | null
+          action: string
+          actor_id?: string | null
+          changed_fields?: string[]
+          occurred_at?: string
+        }
+        Update: {
+          id?: number
+          table_name?: string
+          record_id?: string
+          camp_id?: string | null
+          action?: string
+          actor_id?: string | null
+          changed_fields?: string[]
+          occurred_at?: string
+        }
+        Relationships: []
+      }
       attendance: {
         Row: {
           attendance_status: string
