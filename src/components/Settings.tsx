@@ -40,7 +40,7 @@ const emptyCheckin: CheckinForm = {
 const defaultMerit: MeritForm = {
   daily_arrow_target: "250",
   arrows_target_points: "1",
-  arrows_below_points: "-1",
+  arrows_below_points: "0",
   late_penalty: "-1",
 };
 
@@ -54,6 +54,7 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [loadingProfile, setLoadingProfile] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [selectedCampId, setSelectedCampId] = useState(defaultCampId);
@@ -78,9 +79,9 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
         return;
       }
 
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from("profiles")
-        .select("display_name")
+        .select("display_name,role")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -89,6 +90,7 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
         setFeedback({ type: "error", text: `Gagal memuatkan profil: ${error.message}` });
       } else {
         const name = data?.display_name ?? "";
+        setIsAdmin(data?.role === "admin");
         setDisplayName(name);
         setSavedName(name);
       }
@@ -264,10 +266,14 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
   async function saveMeritRules(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase || !selectedCampId) return;
+    if (!isAdmin) {
+      setFeedback({ type: "error", text: "Hanya Admin boleh mengubah peraturan merit KEM." });
+      return;
+    }
     const target = toInteger(meritForm.daily_arrow_target);
     const targetPoints = toInteger(meritForm.arrows_target_points);
-    const belowPoints = toInteger(meritForm.arrows_below_points);
-    const latePenalty = toInteger(meritForm.late_penalty);
+    const belowPoints = 0;
+    const latePenalty = -1;
     if (!Number.isInteger(target) || target < 1 || target > 10000 ||
         !Number.isInteger(targetPoints) || targetPoints < -100 || targetPoints > 100 ||
         !Number.isInteger(belowPoints) || belowPoints < -100 || belowPoints > 100 ||
@@ -503,31 +509,24 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
                       <h3>Peraturan mata merit</h3>
                     </div>
                   </header>
+                  {!isAdmin && <p className="settings-security-note">Paparan sahaja. Hanya Admin boleh mengubah sasaran dan peraturan merit KEM.</p>}
                   <form className="settings-form" onSubmit={saveMeritRules}>
                     <label>
                       Sasaran anak panah harian
-                      <input type="number" min="1" max="10000" step="1" required value={meritForm.daily_arrow_target} onChange={(event) => setMeritForm({ ...meritForm, daily_arrow_target: event.target.value })} />
+                      <input type="number" min="1" max="10000" step="1" required disabled={!isAdmin} value={meritForm.daily_arrow_target} onChange={(event) => setMeritForm({ ...meritForm, daily_arrow_target: event.target.value })} />
                       <small>Jumlah minimum anak panah untuk mencapai sasaran harian.</small>
                     </label>
                     <div className="settings-coordinate-grid">
                       <label>
                         Mata apabila capai sasaran
-                        <input type="number" min="-100" max="100" step="1" required value={meritForm.arrows_target_points} onChange={(event) => setMeritForm({ ...meritForm, arrows_target_points: event.target.value })} />
+                        <input type="number" min="-100" max="100" step="1" required disabled={!isAdmin} value={meritForm.arrows_target_points} onChange={(event) => setMeritForm({ ...meritForm, arrows_target_points: event.target.value })} />
                       </label>
-                      <label>
-                        Mata jika bawah sasaran
-                        <input type="number" min="-100" max="100" step="1" required value={meritForm.arrows_below_points} onChange={(event) => setMeritForm({ ...meritForm, arrows_below_points: event.target.value })} />
-                      </label>
-                    </div>
-                    <label>
-                      Penalti mata kerana lewat
-                      <input type="number" min="-100" max="0" step="1" required value={meritForm.late_penalty} onChange={(event) => setMeritForm({ ...meritForm, late_penalty: event.target.value })} />
-                      <small>Digunakan apabila status kehadiran peserta direkodkan sebagai lewat.</small>
-                    </label>
+                                  </div>
+                    <p className="settings-security-note">Kurang daripada 250 anak panah: 0 mata. Lewat hadir: −1 mata. Kedua-dua nilai ini ditetapkan mengikut formula merit KEM.</p>
                     <div className="settings-merit-preview">
                       <span>Contoh: capai sasaran</span><strong>{meritForm.arrows_target_points || "0"} mata</strong>
-                      <span>Contoh: bawah sasaran</span><strong>{meritForm.arrows_below_points || "0"} mata</strong>
-                      <span>Contoh: lewat hadir</span><strong>{meritForm.late_penalty || "0"} mata</strong>
+                      <span>Contoh: bawah sasaran</span><strong>0 mata</strong>
+                      <span>Contoh: lewat hadir</span><strong>−1 mata</strong>
                     </div>
                     <p className="settings-security-note">Peraturan merit dikira semula apabila rekod anak panah atau kehadiran disahkan atau dikemas kini. Rekod lama tidak berubah secara automatik hanya kerana tetapan ditukar.</p>
                     <div className="settings-form-actions">

@@ -34,6 +34,8 @@ jobs:
           fi
       - name: Pasang dependencies terkunci
         run: npm ci --no-audit --no-fund
+      - name: Uji peraturan merit skor
+        run: npm test
       - name: Semak TypeScript
         run: npm run typecheck
       - name: Bina aplikasi

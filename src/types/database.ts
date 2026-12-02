@@ -1042,6 +1042,8 @@ export type Database = {
           er_win_rate: number | null
           er_set_points: number
           rank_position: number | null
+          rank_male: number | null
+          rank_female: number | null
         }
         Relationships: []
       }

@@ -15,10 +15,11 @@ type RankingRow = {
   participant_id: string; participant_code: string; full_name: string; gender: string | null;
   merit_points: number; verified_end_count: number; verified_arrow_count: number; verified_score_total: number;
   average_arrow_score: number | null; er_matches_played: number; er_wins: number; er_win_rate: number | null;
-  er_set_points: number; rank_position: number | null;
+  er_set_points: number; rank_position: number | null; rank_male: number | null; rank_female: number | null;
 };
 type ParticipantReport = {
   participant_id: string; participant_code: string; full_name: string; nickname: string | null; gender: string;
+  rank_position: number | null; rank_male: number | null; rank_female: number | null;
   school_name: string; attendance_present: number; attendance_late: number; attendance_absent: number;
   attendance_excused: number; verified_arrows: number; pending_arrow_days: number;
   verified_score: number; verified_ends: number; er_matches: number; er_wins: number; merit_points: number;
@@ -63,37 +64,57 @@ function formatNumber(value: number) {
   return value.toLocaleString("ms-MY");
 }
 
-export default function ReportsAnalytics({ camps, defaultCampId }: { camps: CampOption[]; defaultCampId: string }) {
+export default function ReportsAnalytics({ camps, defaultCampId, currentUserId }: { camps: CampOption[]; defaultCampId: string; currentUserId: string }) {
+  const client = supabase as any;
   const [campId, setCampId] = useState(defaultCampId);
   const [data, setData] = useState<ReportData>(emptyData);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!campId && camps.length) setCampId(defaultCampId || camps[0].id);
   }, [campId, camps, defaultCampId]);
 
   async function loadReport() {
-    if (!supabase || !campId) {
+    if (!client || !campId) {
       setData(emptyData);
       return;
     }
     setLoading(true);
     setError("");
+    const { data: profile, error: profileError } = await client.from("profiles")
+      .select("access_enabled,role,can_view_merit_reports")
+      .eq("id", currentUserId).maybeSingle();
+    if (profileError) {
+      setAuthorized(false);
+      setData(emptyData);
+      setError(`Akses laporan tidak dapat disemak: ${profileError.message}`);
+      setLoading(false);
+      return;
+    }
+    const hasAccess = Boolean(profile?.access_enabled) &&
+      (profile?.role === "admin" || profile?.can_view_merit_reports === true);
+    setAuthorized(hasAccess);
+    if (!hasAccess) {
+      setData(emptyData);
+      setLoading(false);
+      return;
+    }
     const [
       rosterResult, participantResult, sessionResult, attendanceResult,
       arrowResult, scoreResult, matchResult, meritResult, rankingResult,
     ] = await Promise.all([
-      supabase.from("camp_participants").select("participant_id,registration_status").eq("camp_id", campId),
-      supabase.from("participants").select("id,participant_code,full_name,nickname,gender,school_name").order("full_name"),
-      supabase.from("training_sessions").select("id,session_title,session_date,status").eq("camp_id", campId).order("session_date"),
-      supabase.from("attendance").select("participant_id,session_id,attendance_status,marked_at").eq("camp_id", campId),
-      supabase.from("participant_daily_arrow_counts").select("participant_id,record_date,total_arrows,status").eq("camp_id", campId),
-      supabase.from("scoring_ends").select("participant_id,session_id,distance_m,total_score,arrow_scores,verified_at").eq("camp_id", campId),
-      supabase.from("er_matches").select("participant_a_id,participant_b_id,winner_participant_id,status").eq("camp_id", campId),
-      supabase.from("participant_merit_ledger").select("participant_id,event_type,points,created_at").eq("camp_id", campId),
-      supabase.from("camp_participant_rankings").select("participant_id,participant_code,full_name,gender,merit_points,verified_end_count,verified_arrow_count,verified_score_total,average_arrow_score,er_matches_played,er_wins,er_win_rate,er_set_points,rank_position").eq("camp_id", campId),
+      client.from("camp_participants").select("participant_id,registration_status").eq("camp_id", campId),
+      client.from("participants").select("id,participant_code,full_name,nickname,gender,school_name").order("full_name"),
+      client.from("training_sessions").select("id,session_title,session_date,status").eq("camp_id", campId).order("session_date"),
+      client.from("attendance").select("participant_id,session_id,attendance_status,marked_at").eq("camp_id", campId),
+      client.from("participant_daily_arrow_counts").select("participant_id,record_date,total_arrows,status").eq("camp_id", campId),
+      client.from("scoring_ends").select("participant_id,session_id,distance_m,total_score,arrow_scores,verified_at").eq("camp_id", campId),
+      client.from("er_matches").select("participant_a_id,participant_b_id,winner_participant_id,status").eq("camp_id", campId),
+      client.from("participant_merit_ledger").select("participant_id,event_type,points,created_at").eq("camp_id", campId),
+      client.rpc("get_camp_participant_rankings", { p_camp_id: campId }),
     ]);
     const firstError = rosterResult.error || participantResult.error || sessionResult.error ||
       attendanceResult.error || arrowResult.error || scoreResult.error || matchResult.error ||
@@ -119,14 +140,15 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
     setLoading(false);
   }
 
-  useEffect(() => { void loadReport(); }, [campId]);
+  useEffect(() => { void loadReport(); }, [campId, currentUserId]);
 
   const selectedCamp = camps.find((camp) => camp.id === campId);
   const activeIds = useMemo(
-    () => new Set(data.roster.filter((row) => row.registration_status === "active").map((row) => row.participant_id)),
+    () => new Set(data.roster.filter((row) => ["active", "completed"].includes(row.registration_status)).map((row) => row.participant_id)),
     [data.roster],
   );
   const participantById = useMemo(() => new Map(data.participants.map((item) => [item.id, item])), [data.participants]);
+  const rankingById = useMemo(() => new Map(data.rankings.map((item) => [item.participant_id, item])), [data.rankings]);
 
   const reportRows = useMemo<ParticipantReport[]>(() => {
     return [...activeIds].map((id) => {
@@ -139,8 +161,12 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
         item.participant_b_id !== null && ["completed", "walkover"].includes(item.status),
       );
       const ledger = data.merit.filter((item) => item.participant_id === id);
+      const ranking = rankingById.get(id);
       return {
         participant_id: id,
+        rank_position: ranking?.rank_position ?? null,
+        rank_male: ranking?.rank_male ?? null,
+        rank_female: ranking?.rank_female ?? null,
         participant_code: person?.participant_code ?? "",
         full_name: person?.full_name ?? "Peserta tidak ditemui",
         nickname: person?.nickname ?? null,
@@ -158,8 +184,8 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
         er_wins: matches.filter((item) => item.winner_participant_id === id).length,
         merit_points: sum(ledger.map((item) => item.points)),
       };
-    }).sort((a, b) => b.merit_points - a.merit_points || b.verified_score - a.verified_score || a.full_name.localeCompare(b.full_name));
-  }, [activeIds, participantById, data]);
+    }).sort((a, b) => (a.rank_position ?? Number.MAX_SAFE_INTEGER) - (b.rank_position ?? Number.MAX_SAFE_INTEGER) || a.full_name.localeCompare(b.full_name));
+  }, [activeIds, participantById, rankingById, data]);
 
   const activeCount = activeIds.size;
   const validSessions = data.sessions.filter((item) => item.status !== "cancelled").length;
@@ -229,6 +255,12 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
       ]),
     ];
     downloadCsv(`kehadiran-kem-${selectedCamp?.camp_name ?? "memanah"}.csv`, rows);
+  }
+
+  if (authorized === false) {
+    return <section className="attendance-panel reports-panel">
+      <div className="empty-state"><strong>Akses laporan terhad</strong><p>Laporan prestasi merit hanya boleh dilihat oleh Admin dan jurulatih yang diberi akses.</p></div>
+    </section>;
   }
 
   return (
