@@ -41,7 +41,7 @@ type ScorecardProps = {
 type SupabaseClient = NonNullable<typeof supabase>;
 
 const DISTANCES = [70, 60, 50, 40, 30];
-const SETS = [1, 2, 3, 4];
+const SETS = [1, 2];
 const ENDS = [1, 2, 3, 4, 5, 6];
 const EMPTY_ARROWS = ["", "", "", "", "", ""];
 
@@ -376,7 +376,7 @@ export default function ScoringCard({
       </div>
 
       <p className="muted-copy scoring-intro">
-        Rekod enam anak panah bagi setiap end. Scorecard mempunyai 4 set dan 6 end untuk setiap jarak.
+        Rekod enam anak panah bagi setiap end. Scorecard mempunyai 2 set dan 6 end (72 anak panah) untuk setiap jarak.
         Skor disahkan oleh jurulatih akan dikunci.
       </p>
 
@@ -439,8 +439,8 @@ export default function ScoringCard({
             </article>
             <article className="scoring-summary-card">
               <span>END SELESAI</span>
-              <strong>{scoredEndCount} / 24</strong>
-              <small>6 end × 4 set</small>
+              <strong>{scoredEndCount} / 12</strong>
+              <small>6 end × 2 set · 72 anak panah</small>
             </article>
             <article className="scoring-summary-card">
               <span>SET TERBAIK</span>
@@ -558,7 +558,7 @@ export default function ScoringCard({
         <div className="empty-state scoring-empty">
           <div className="empty-icon">⊙</div>
           <strong>{!camps.length ? "Tiada kem didaftarkan" : !sessionsForCamp.length ? "Tiada sesi latihan untuk kem ini" : !roster.length ? "Tiada pemanah berdaftar" : "Pilih sesi dan pemanah"}</strong>
-          <p>Pilih kem, sesi latihan dan pemanah untuk membuka scorecard 4 set × 6 end.</p>
+          <p>Pilih kem, sesi latihan dan pemanah untuk membuka scorecard 2 set × 6 end.</p>
         </div>
       )}
     </section>
