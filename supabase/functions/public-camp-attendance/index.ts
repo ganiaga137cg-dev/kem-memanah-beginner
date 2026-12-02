@@ -251,6 +251,9 @@ Deno.serve(async (req: Request) => {
 
       const localDate = getLocalClock(config.timezone).date;
       const campEndDate = camp.end_date ?? camp.start_date;
+      if (camp.status !== "active") {
+        return json({ error: "KEM belum aktif atau telah ditamatkan." }, 409);
+      }
       if (localDate < camp.start_date || localDate > campEndDate) {
         return json({ error: "Rekod jogging hanya boleh dihantar dalam tempoh KEM." }, 409);
       }
