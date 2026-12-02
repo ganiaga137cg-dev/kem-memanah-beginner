@@ -23,8 +23,8 @@ export function scoreDisplayName(fullName: string): string {
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLocaleLowerCase("ms-MY");
-  const nameParts = normalized.match(/[a-z]+/g) ?? [];
-  const matchedName = SHORT_SCORE_NAMES.find((name) => nameParts.includes(name));
+  const nameParts = new Set<string>(normalized.match(/[a-z]+/g) ?? []);
+  const matchedName = SHORT_SCORE_NAMES.find((name) => nameParts.has(name));
 
   if (!matchedName) return fullName.trim() || fullName;
   return matchedName.charAt(0).toLocaleUpperCase("ms-MY") + matchedName.slice(1);
