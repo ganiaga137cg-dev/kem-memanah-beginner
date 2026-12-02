@@ -63,37 +63,57 @@ function formatNumber(value: number) {
   return value.toLocaleString("ms-MY");
 }
 
-export default function ReportsAnalytics({ camps, defaultCampId }: { camps: CampOption[]; defaultCampId: string }) {
+export default function ReportsAnalytics({ camps, defaultCampId, currentUserId }: { camps: CampOption[]; defaultCampId: string; currentUserId: string }) {
+  const client = supabase as any;
   const [campId, setCampId] = useState(defaultCampId);
   const [data, setData] = useState<ReportData>(emptyData);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [lastUpdated, setLastUpdated] = useState("");
+  const [authorized, setAuthorized] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!campId && camps.length) setCampId(defaultCampId || camps[0].id);
   }, [campId, camps, defaultCampId]);
 
   async function loadReport() {
-    if (!supabase || !campId) {
+    if (!client || !campId) {
       setData(emptyData);
       return;
     }
     setLoading(true);
     setError("");
+    const { data: profile, error: profileError } = await client.from("profiles")
+      .select("access_enabled,role,can_view_merit_reports")
+      .eq("id", currentUserId).maybeSingle();
+    if (profileError) {
+      setAuthorized(false);
+      setData(emptyData);
+      setError(`Akses laporan tidak dapat disemak: ${profileError.message}`);
+      setLoading(false);
+      return;
+    }
+    const hasAccess = Boolean(profile?.access_enabled) &&
+      (profile?.role === "admin" || profile?.can_view_merit_reports === true);
+    setAuthorized(hasAccess);
+    if (!hasAccess) {
+      setData(emptyData);
+      setLoading(false);
+      return;
+    }
     const [
       rosterResult, participantResult, sessionResult, attendanceResult,
       arrowResult, scoreResult, matchResult, meritResult, rankingResult,
     ] = await Promise.all([
-      supabase.from("camp_participants").select("participant_id,registration_status").eq("camp_id", campId),
-      supabase.from("participants").select("id,participant_code,full_name,nickname,gender,school_name").order("full_name"),
-      supabase.from("training_sessions").select("id,session_title,session_date,status").eq("camp_id", campId).order("session_date"),
-      supabase.from("attendance").select("participant_id,session_id,attendance_status,marked_at").eq("camp_id", campId),
-      supabase.from("participant_daily_arrow_counts").select("participant_id,record_date,total_arrows,status").eq("camp_id", campId),
-      supabase.from("scoring_ends").select("participant_id,session_id,distance_m,total_score,arrow_scores,verified_at").eq("camp_id", campId),
-      supabase.from("er_matches").select("participant_a_id,participant_b_id,winner_participant_id,status").eq("camp_id", campId),
-      supabase.from("participant_merit_ledger").select("participant_id,event_type,points,created_at").eq("camp_id", campId),
-      supabase.from("camp_participant_rankings").select("participant_id,participant_code,full_name,gender,merit_points,verified_end_count,verified_arrow_count,verified_score_total,average_arrow_score,er_matches_played,er_wins,er_win_rate,er_set_points,rank_position").eq("camp_id", campId),
+      client.from("camp_participants").select("participant_id,registration_status").eq("camp_id", campId),
+      client.from("participants").select("id,participant_code,full_name,nickname,gender,school_name").order("full_name"),
+      client.from("training_sessions").select("id,session_title,session_date,status").eq("camp_id", campId).order("session_date"),
+      client.from("attendance").select("participant_id,session_id,attendance_status,marked_at").eq("camp_id", campId),
+      client.from("participant_daily_arrow_counts").select("participant_id,record_date,total_arrows,status").eq("camp_id", campId),
+      client.from("scoring_ends").select("participant_id,session_id,distance_m,total_score,arrow_scores,verified_at").eq("camp_id", campId),
+      client.from("er_matches").select("participant_a_id,participant_b_id,winner_participant_id,status").eq("camp_id", campId),
+      client.from("participant_merit_ledger").select("participant_id,event_type,points,created_at").eq("camp_id", campId),
+      client.rpc("get_camp_participant_rankings", { p_camp_id: campId }),
     ]);
     const firstError = rosterResult.error || participantResult.error || sessionResult.error ||
       attendanceResult.error || arrowResult.error || scoreResult.error || matchResult.error ||
@@ -119,7 +139,7 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
     setLoading(false);
   }
 
-  useEffect(() => { void loadReport(); }, [campId]);
+  useEffect(() => { void loadReport(); }, [campId, currentUserId]);
 
   const selectedCamp = camps.find((camp) => camp.id === campId);
   const activeIds = useMemo(
@@ -229,6 +249,12 @@ export default function ReportsAnalytics({ camps, defaultCampId }: { camps: Camp
       ]),
     ];
     downloadCsv(`kehadiran-kem-${selectedCamp?.camp_name ?? "memanah"}.csv`, rows);
+  }
+
+  if (authorized === false) {
+    return <section className="attendance-panel reports-panel">
+      <div className="empty-state"><strong>Akses laporan terhad</strong><p>Laporan prestasi merit hanya boleh dilihat oleh Admin dan jurulatih yang diberi akses.</p></div>
+    </section>;
   }
 
   return (
