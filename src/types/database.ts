@@ -939,7 +939,26 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      camp_participant_rankings: {
+        Row: {
+          camp_id: string
+          participant_id: string
+          participant_code: string
+          full_name: string
+          gender: string | null
+          merit_points: number
+          verified_end_count: number
+          verified_arrow_count: number
+          verified_score_total: number
+          average_arrow_score: number | null
+          er_matches_played: number
+          er_wins: number
+          er_win_rate: number | null
+          er_set_points: number
+          rank_position: number | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       [_ in never]: never
