@@ -824,12 +824,9 @@ select
   camp_id, participant_id, participant_code, full_name, gender, merit_points,
   verified_end_count, verified_arrow_count, verified_score_total, average_arrow_score,
   er_matches_played, er_wins, er_win_rate, er_set_points,
-  case when merit_event_count = 0 and verified_arrow_count = 0 and er_matches_played = 0
-    then null::integer else calculated_rank end as rank_position,
-  case when gender = 'lelaki' and not (merit_event_count = 0 and verified_arrow_count = 0 and er_matches_played = 0)
-    then category_rank else null::integer end as rank_male,
-  case when gender = 'perempuan' and not (merit_event_count = 0 and verified_arrow_count = 0 and er_matches_played = 0)
-    then category_rank else null::integer end as rank_female
+  calculated_rank as rank_position,
+  case when gender = 'lelaki' then category_rank else null::integer end as rank_male,
+  case when gender = 'perempuan' then category_rank else null::integer end as rank_female
 from ranked;
 
 create or replace function public.get_camp_participant_rankings(p_camp_id uuid)
