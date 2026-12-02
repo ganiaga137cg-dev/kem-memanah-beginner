@@ -73,6 +73,56 @@ export type Database = {
           },
         ]
       }
+      camp_announcements: {
+        Row: {
+          id: string
+          camp_id: string
+          title: string
+          message: string
+          category: string
+          publish_at: string
+          expires_at: string | null
+          is_published: boolean
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          camp_id: string
+          title: string
+          message: string
+          category?: string
+          publish_at?: string
+          expires_at?: string | null
+          is_published?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          camp_id?: string
+          title?: string
+          message?: string
+          category?: string
+          publish_at?: string
+          expires_at?: string | null
+          is_published?: boolean
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "camp_announcements_camp_id_fkey"
+            columns: ["camp_id"]
+            isOneToOne: false
+            referencedRelation: "camps"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       camp_checkin_config: {
         Row: {
           camp_id: string
