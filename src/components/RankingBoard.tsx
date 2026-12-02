@@ -15,6 +15,12 @@ type RankingBoardProps = {
 function formatPoints(value: number) {
   return value > 0 ? `+${value}` : String(value);
 }
+function normalizedGender(value: string | null | undefined) {
+  const gender = (value ?? "").trim().toLowerCase();
+  if (["lelaki", "male", "m"].includes(gender)) return "lelaki";
+  if (["perempuan", "female", "f"].includes(gender)) return "perempuan";
+  return "other";
+}
 function rankFor(row: RankingRow, genderFilter: string) {
   return genderFilter === "lelaki" ? row.rank_male
     : genderFilter === "perempuan" ? row.rank_female : row.rank_position;
@@ -107,7 +113,7 @@ export default function RankingBoard({ camps, defaultCampId, currentUserId }: Ra
   const visibleRows = useMemo(() => sortedRows.filter((row) => {
     const matchesSearch = [row.full_name, nicknameById[row.participant_id] ?? "", row.participant_code]
       .some((value) => value.toLocaleLowerCase("ms-MY").includes(search.toLocaleLowerCase("ms-MY")));
-    const matchesGender = genderFilter === "all" || row.gender === genderFilter;
+    const matchesGender = genderFilter === "all" || normalizedGender(row.gender) === genderFilter;
     return matchesSearch && matchesGender;
   }), [sortedRows, search, genderFilter, nicknameById]);
 
