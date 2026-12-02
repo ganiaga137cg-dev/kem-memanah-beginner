@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Tables } from "../types/database";
 import { supabase } from "../lib/supabase";
+import { scoreDisplayName } from "../lib/participantNames";
 
 type CampOption = { id: string; camp_name: string; start_date: string; end_date: string | null };
 type RankingRow = Tables<"camp_participant_rankings">;
@@ -18,6 +19,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
   const client = supabase;
   const [campId, setCampId] = useState(defaultCampId);
   const [rows, setRows] = useState<RankingRow[]>([]);
+  const [nicknameById, setNicknameById] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -29,27 +31,44 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
     if (!campId && camps.length) setCampId(defaultCampId || camps[0].id);
   }, [campId, camps, defaultCampId]);
 
-  useEffect(() => {
+  async function loadRanking(activeCheck?: () => boolean) {
     if (!client || !campId) {
       setRows([]);
+      setNicknameById({});
       return;
     }
-    let active = true;
     setLoading(true);
     setError("");
-    void client.from("camp_participant_rankings")
+    const { data, error: queryError } = await client.from("camp_participant_rankings")
       .select("*")
-      .eq("camp_id", campId)
-      .then(({ data, error: queryError }) => {
-        if (!active) return;
-        if (queryError) {
-          setRows([]);
-          setError(`Ranking tidak berjaya dimuatkan: ${queryError.message}`);
-        } else {
-          setRows((data ?? []) as RankingRow[]);
-        }
-        setLoading(false);
-      });
+      .eq("camp_id", campId);
+    if (activeCheck && !activeCheck()) return;
+    if (queryError) {
+      setRows([]);
+      setNicknameById({});
+      setError(`Ranking tidak berjaya dimuatkan: ${queryError.message}`);
+      setLoading(false);
+      return;
+    }
+    const rankingRows = (data ?? []) as RankingRow[];
+    const participantIds = rankingRows.map((row) => row.participant_id);
+    const profileResult = participantIds.length
+      ? await client.from("participants").select("id,nickname").in("id", participantIds)
+      : { data: [], error: null };
+    if (activeCheck && !activeCheck()) return;
+    if (profileResult.error) {
+      setError(`Nama panggilan peserta gagal dimuatkan: ${profileResult.error.message}`);
+    }
+    setRows(rankingRows);
+    setNicknameById(Object.fromEntries((profileResult.data ?? [])
+      .filter((item) => Boolean(item.nickname?.trim()))
+      .map((item) => [item.id, item.nickname!.trim()])));
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    let active = true;
+    void loadRanking(() => active);
     return () => { active = false; };
   }, [client, campId]);
 
@@ -61,11 +80,11 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
   }), [rows]);
 
   const visibleRows = useMemo(() => sortedRows.filter((row) => {
-    const matchesSearch = [row.full_name, row.participant_code]
+    const matchesSearch = [row.full_name, nicknameById[row.participant_id] ?? "", row.participant_code]
       .some((value) => value.toLocaleLowerCase("ms-MY").includes(search.toLocaleLowerCase("ms-MY")));
     const matchesGender = genderFilter === "all" || row.gender === genderFilter;
     return matchesSearch && matchesGender;
-  }), [sortedRows, search, genderFilter]);
+  }), [sortedRows, search, genderFilter, nicknameById]);
 
   const rankedCount = rows.filter((row) => row.rank_position !== null).length;
   const verifiedArrowCount = rows.reduce((sum, row) => sum + row.verified_arrow_count, 0);
@@ -81,15 +100,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
         </div>
         <button type="button" className="secondary-button ranking-refresh" disabled={loading || !campId}
           onClick={() => {
-            if (!client || !campId) return;
-            setLoading(true);
-            setError("");
-            void client.from("camp_participant_rankings").select("*").eq("camp_id", campId)
-              .then(({ data, error: queryError }) => {
-                if (queryError) setError(`Ranking tidak berjaya dimuatkan: ${queryError.message}`);
-                else setRows((data ?? []) as RankingRow[]);
-                setLoading(false);
-              });
+            void loadRanking();
           }}>
           {loading ? "Memuatkan…" : "Muat semula"}
         </button>
@@ -136,8 +147,8 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
               {topThree.map((row) => (
                 <article className={`ranking-podium-card ranking-podium-${row.rank_position}`} key={row.participant_id}>
                   <span>{row.rank_position === 1 ? "KEDUDUKAN 1" : row.rank_position === 2 ? "KEDUDUKAN 2" : "KEDUDUKAN 3"}</span>
-                  <strong>{row.full_name}</strong>
-                  <small>{row.participant_code}</small>
+                  <strong>{scoreDisplayName(row.full_name, nicknameById[row.participant_id])}</strong>
+                  <small>{row.full_name}</small><small>{row.participant_code}</small>
                   <b>{formatPoints(row.merit_points)} mata merit</b>
                 </article>
               ))}
@@ -161,7 +172,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
                     const hasRecord = row.rank_position !== null;
                     return <tr key={row.participant_id}>
                       <td>{hasRecord ? <span className={row.rank_position! <= 3 ? "ranking-position ranking-position-top" : "ranking-position"}>#{row.rank_position}</span> : <span className="ranking-unranked">—</span>}</td>
-                      <td><strong>{row.full_name}</strong><small className="table-subline">{row.participant_code}</small></td>
+                      <td><strong>{scoreDisplayName(row.full_name, nicknameById[row.participant_id])}</strong><small className="table-subline">{row.full_name}</small><small className="table-subline">{row.participant_code}</small></td>
                       <td><strong className={row.merit_points < 0 ? "ranking-negative" : "ranking-points"}>{formatPoints(row.merit_points)}</strong></td>
                       <td>{row.average_arrow_score === null ? "—" : <strong>{Number(row.average_arrow_score).toFixed(2)} / 10</strong>}</td>
                       <td><strong>{row.verified_score_total}</strong><small className="table-subline">{row.verified_end_count} end · {row.verified_arrow_count} anak panah</small></td>
