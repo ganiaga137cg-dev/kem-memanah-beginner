@@ -236,8 +236,9 @@ export default function MeritManagement({
   }
 
   async function updateStaffAccess(person: StaffProfile, changes: Partial<StaffProfile>) {
-    if (!client || !isAdmin || person.id === currentUserId && changes.role === "coach") {
-      setError("Akaun Admin semasa tidak boleh ditukar menjadi Jurulatih melalui skrin ini.");
+    if (!client || !isAdmin ||
+        (person.id === currentUserId && (changes.role === "coach" || changes.access_enabled === false))) {
+      setError("Akaun Admin semasa tidak boleh ditukar menjadi Jurulatih atau dinyahaktifkan.");
       return;
     }
     setSaving(true);
@@ -480,13 +481,14 @@ export default function MeritManagement({
           <p className="muted-copy">Admin boleh memilih jurulatih yang dibenarkan melihat laporan prestasi merit penuh.</p>
           {staff.length === 0 ? <div className="empty-state"><strong>Tiada akaun staf lain</strong><p>Akaun jurulatih yang aktif akan dipaparkan di sini.</p></div> : (
             <div className="table-wrap"><table className="data-table">
-              <thead><tr><th>NAMA AKAUN</th><th>PERANAN</th><th>AKSES LAPORAN</th></tr></thead>
+              <thead><tr><th>NAMA AKAUN</th><th>AKSES APP</th><th>PERANAN</th><th>AKSES LAPORAN</th></tr></thead>
               <tbody>{staff.map((person) => <tr key={person.id}>
                 <td><strong>{person.display_name || `Akaun ${person.id.slice(0, 8)}`}</strong>{person.id === currentUserId && <small className="table-subline">Akaun semasa</small>}</td>
-                <td><select value={person.role} disabled={saving || person.id === currentUserId} onChange={(event) => void updateStaffAccess(person, { role: event.target.value as "admin" | "coach" })}>
+                <td><label className="merit-access-toggle"><input type="checkbox" checked={person.access_enabled} disabled={saving || person.id === currentUserId} onChange={(event) => void updateStaffAccess(person, { access_enabled: event.target.checked })} /> Aktif</label></td>
+                <td><select value={person.role} disabled={saving || person.id === currentUserId || !person.access_enabled} onChange={(event) => void updateStaffAccess(person, { role: event.target.value as "admin" | "coach" })}>
                   <option value="admin">Admin</option><option value="coach">Jurulatih</option>
                 </select></td>
-                <td><label className="merit-access-toggle"><input type="checkbox" checked={person.role === "admin" || person.can_view_merit_reports} disabled={saving || person.role === "admin"} onChange={(event) => void updateStaffAccess(person, { can_view_merit_reports: event.target.checked })} /> Boleh lihat laporan</label></td>
+                <td><label className="merit-access-toggle"><input type="checkbox" checked={person.role === "admin" || person.can_view_merit_reports} disabled={saving || person.role === "admin" || !person.access_enabled} onChange={(event) => void updateStaffAccess(person, { can_view_merit_reports: event.target.checked })} /> Boleh lihat laporan</label></td>
               </tr>)}</tbody>
             </table></div>
           )}
