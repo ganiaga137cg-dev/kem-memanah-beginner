@@ -1010,7 +1010,7 @@ export default function PublicAttendance({ token }: { token: string }) {
               <article className="public-ranking-item" key={item.id}>
                 <div className="public-ranking-person">
                   <strong>{Number(item.distance_km).toFixed(1)} km · {Math.floor(item.duration_seconds / 60)}:{String(item.duration_seconds % 60).padStart(2, "0")}</strong>
-                  <small>{dateLabel(item.activity_date)}{item.coach_note ? " · " + item.coach_note : ""}</small>
+                  <small>{formatAnnouncementDate(item.activity_date)}{item.coach_note ? " · " + item.coach_note : ""}</small>
                 </div>
                 <span className={`merit-status merit-status-${item.status}`}>{item.status === "pending" ? "Menunggu" : item.status === "approved" ? "Disahkan" : "Ditolak"}</span>
               </article>
