@@ -24,6 +24,10 @@ create table if not exists public.participant_coach_assessments (
 create index if not exists coach_assessment_camp_date_idx on public.participant_coach_assessments(camp_id, assessment_date desc);
 create index if not exists coach_assessment_participant_idx on public.participant_coach_assessments(camp_id, participant_id, assessment_date desc);
 
+alter table public.participant_merit_ledger drop constraint if exists participant_merit_ledger_event_type_check;
+alter table public.participant_merit_ledger add constraint participant_merit_ledger_event_type_check
+  check (event_type in ('late','arrows_target_met','arrows_below_target','scoring_points','er_points','manual_adjustment','jogging_points','coach_assessment'));
+
 create or replace function public.sync_coach_assessment_merit()
 returns trigger language plpgsql security invoker set search_path = ''
 as $$
