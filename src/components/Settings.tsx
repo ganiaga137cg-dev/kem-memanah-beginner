@@ -40,7 +40,7 @@ const emptyCheckin: CheckinForm = {
 const defaultMerit: MeritForm = {
   daily_arrow_target: "250",
   arrows_target_points: "1",
-  arrows_below_points: "-1",
+  arrows_below_points: "0",
   late_penalty: "-1",
 };
 
@@ -266,8 +266,8 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
     if (!supabase || !selectedCampId) return;
     const target = toInteger(meritForm.daily_arrow_target);
     const targetPoints = toInteger(meritForm.arrows_target_points);
-    const belowPoints = toInteger(meritForm.arrows_below_points);
-    const latePenalty = toInteger(meritForm.late_penalty);
+    const belowPoints = 0;
+    const latePenalty = -1;
     if (!Number.isInteger(target) || target < 1 || target > 10000 ||
         !Number.isInteger(targetPoints) || targetPoints < -100 || targetPoints > 100 ||
         !Number.isInteger(belowPoints) || belowPoints < -100 || belowPoints > 100 ||
@@ -514,20 +514,12 @@ export default function Settings({ user, accessEnabled, camps, defaultCampId }: 
                         Mata apabila capai sasaran
                         <input type="number" min="-100" max="100" step="1" required value={meritForm.arrows_target_points} onChange={(event) => setMeritForm({ ...meritForm, arrows_target_points: event.target.value })} />
                       </label>
-                      <label>
-                        Mata jika bawah sasaran
-                        <input type="number" min="-100" max="100" step="1" required value={meritForm.arrows_below_points} onChange={(event) => setMeritForm({ ...meritForm, arrows_below_points: event.target.value })} />
-                      </label>
-                    </div>
-                    <label>
-                      Penalti mata kerana lewat
-                      <input type="number" min="-100" max="0" step="1" required value={meritForm.late_penalty} onChange={(event) => setMeritForm({ ...meritForm, late_penalty: event.target.value })} />
-                      <small>Digunakan apabila status kehadiran peserta direkodkan sebagai lewat.</small>
-                    </label>
+                                  </div>
+                    <p className="settings-security-note">Kurang daripada 250 anak panah: 0 mata. Lewat hadir: −1 mata. Kedua-dua nilai ini ditetapkan mengikut formula merit KEM.</p>
                     <div className="settings-merit-preview">
                       <span>Contoh: capai sasaran</span><strong>{meritForm.arrows_target_points || "0"} mata</strong>
-                      <span>Contoh: bawah sasaran</span><strong>{meritForm.arrows_below_points || "0"} mata</strong>
-                      <span>Contoh: lewat hadir</span><strong>{meritForm.late_penalty || "0"} mata</strong>
+                      <span>Contoh: bawah sasaran</span><strong>0 mata</strong>
+                      <span>Contoh: lewat hadir</span><strong>−1 mata</strong>
                     </div>
                     <p className="settings-security-note">Peraturan merit dikira semula apabila rekod anak panah atau kehadiran disahkan atau dikemas kini. Rekod lama tidak berubah secara automatik hanya kerana tetapan ditukar.</p>
                     <div className="settings-form-actions">
