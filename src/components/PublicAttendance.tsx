@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { scoreDisplayName } from "../lib/participantNames";
+import "./AthletePortal.css";
 
 type PublicSession = {
   id: string; session_title: string; session_date: string; start_time: string | null;
@@ -89,8 +90,14 @@ type LookupResponse = {
   announcements: CampAnnouncement[];
   merit_points: number;
   arrow_rule: { daily_arrow_target: number; arrows_target_points: number; arrows_below_points: number };
+  jogging_records: PortalJogging[];
+  coach_assessments: PortalAssessment[];
+  attendance_records: PortalAttendance[];
 };
 type PhotoUploadResponse = { uploaded: boolean; photo_url: string | null };
+type PortalJogging = { id: string; record_date: string; distance_km: number; duration_seconds: number; pace_seconds_per_km: number; merit_points: number; personal_best: boolean };
+type PortalAssessment = { id: string; assessment_date: string; overall_score: number; merit_points: number; coach_comment: string | null; stance_score: number; posture_score: number; anchor_score: number; release_score: number; grouping_score: number; consistency_score: number; discipline_score: number; commitment_score: number; development_score: number };
+type PortalAttendance = { id: string; session_id: string; attendance_status: string; marked_at: string; remarks: string | null };
 type ArrowSubmitResponse = { submitted: boolean; record: ArrowCountRecord };
 type CheckinResponse = { already_confirmed: boolean; marked_at: string };
 
@@ -182,7 +189,7 @@ export default function PublicAttendance({ token }: { token: string }) {
   const [erBusyMatchId, setErBusyMatchId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"utama" | "pengumuman" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
+  const [activeTab, setActiveTab] = useState<"utama" | "prestasi" | "pengumuman" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
 
   async function loadRecords() {
     if (!client) {
@@ -479,6 +486,19 @@ export default function PublicAttendance({ token }: { token: string }) {
   const todayArrowRecord = data?.arrow_counts?.find((item) => item.record_date === todayArrowDate);
   const arrowDayOpen = Boolean(data && todayArrowDate >= data.camp.start_date &&
     todayArrowDate <= (data.camp.end_date ?? data.camp.start_date));
+  const verifiedScoreEnds = data?.scoring_ends.filter((item) => Boolean(item.verified_at)) ?? [];
+  const verifiedScoreArrowCount = verifiedScoreEnds.reduce((sum, item) => sum + item.arrow_scores.length, 0);
+  const verifiedScoreTotal = verifiedScoreEnds.reduce((sum, item) => sum + item.total_score, 0);
+  const averageArrowScore = verifiedScoreArrowCount ? verifiedScoreTotal / verifiedScoreArrowCount : null;
+  const verifiedArrowCount = data?.arrow_counts.filter((item) => item.status === "verified").reduce((sum, item) => sum + item.total_arrows, 0) ?? 0;
+  const presentCount = data?.attendance_records.filter((item) => item.attendance_status === "hadir").length ?? 0;
+  const lateCount = data?.attendance_records.filter((item) => item.attendance_status === "lewat").length ?? 0;
+  const absentCount = data?.attendance_records.filter((item) => item.attendance_status === "tidak_hadir").length ?? 0;
+  const attendancePercent = data?.attendance_records.length ? Math.round((presentCount + lateCount) / data.attendance_records.length * 100) : null;
+  const completedMatches = data?.er_matches.filter((item) => item.status === "completed" || item.status === "walkover") ?? [];
+  const erWins = completedMatches.filter((item) => item.winner_participant_id === data?.participant.id).length;
+  const bestAssessment = data?.coach_assessments.length ? Math.max(...data.coach_assessments.map((item) => item.overall_score)) : null;
+  const totalJoggingKm = data?.jogging_records.reduce((sum, item) => sum + Number(item.distance_km), 0) ?? 0;
   const arrowStatusLabels: Record<ArrowCountRecord["status"], string> = {
     submitted: "Menunggu pengesahan",
     verified: "Disahkan jurulatih",
@@ -508,7 +528,7 @@ export default function PublicAttendance({ token }: { token: string }) {
     </div>
     <nav className="participant-portal-menu" aria-label="Menu peserta">
       {([
-        ["utama", "Papan Pemuka"], ["pengumuman", "Pengumuman"], ["jadual", "Jadual Program"], ["kehadiran", "Kehadiran"],
+        ["utama", "Papan Pemuka"], ["prestasi", "Prestasi Saya"], ["pengumuman", "Pengumuman"], ["jadual", "Jadual Program"], ["kehadiran", "Kehadiran"],
         ["anakpanah", "Kiraan Anak Panah"], ["profil", "Profil Peserta"],
         ["skor", "Skor Memanah"], ["er", "Elimination Round"], ["ranking", "Ranking"],
       ] as const).map(([key, label]) => (
@@ -540,6 +560,34 @@ export default function PublicAttendance({ token }: { token: string }) {
         )}
       </section>
     )}
+    {activeTab === "prestasi" && data && (
+      <section className="athlete-portal-performance">
+        <div className="public-section-heading"><div><span className="eyebrow">DASHBOARD INDIVIDU</span><h3>Prestasi saya</h3></div><button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button></div>
+        <div className="athlete-portal-kpis">
+          <article><span>SKOR PURATA / ANAK PANAH</span><strong>{averageArrowScore === null ? "—" : averageArrowScore.toFixed(2)}</strong><small>{verifiedScoreArrowCount} anak panah scorecard disahkan</small></article>
+          <article><span>KEHADIRAN</span><strong>{attendancePercent === null ? "—" : attendancePercent + "%"}</strong><small>{presentCount} hadir · {lateCount} lewat · {absentCount} tidak hadir</small></article>
+          <article><span>ANAK PANAH LATIHAN</span><strong>{verifiedArrowCount.toLocaleString("ms-MY")}</strong><small>Jumlah rekod disahkan</small></article>
+          <article><span>ER MENANG</span><strong>{completedMatches.length ? erWins + "/" + completedMatches.length : "—"}</strong><small>{completedMatches.length ? Math.round(erWins / completedMatches.length * 100) + "% kemenangan" : "Belum bertanding"}</small></article>
+          <article><span>JOGGING</span><strong>{totalJoggingKm.toFixed(1)} km</strong><small>{data.jogging_records.length} rekod disahkan</small></article>
+          <article><span>PENILAIAN COACH</span><strong>{bestAssessment === null ? "—" : bestAssessment + "/10"}</strong><small>{data.coach_assessments.length} penilaian disahkan</small></article>
+        </div>
+        <div className="athlete-portal-panels">
+          <article className="athlete-portal-panel"><h4>Skor memanah mengikut jarak</h4>
+            {verifiedScoreEnds.length === 0 ? <p>Belum ada scorecard disahkan.</p> : [70,60,50,40,30].map(distance => { const rows=verifiedScoreEnds.filter(row=>row.distance_m===distance); const total=rows.reduce((sum,row)=>sum+row.total_score,0); return rows.length ? <div className="athlete-portal-line" key={distance}><span>{distance}m · {rows.length} end</span><strong>{(total/rows.length).toFixed(1)} / 60</strong></div> : null; })}
+          </article>
+          <article className="athlete-portal-panel"><h4>Jogging & rekod peribadi</h4>
+            {data.jogging_records.length===0?<p>Belum ada rekod jogging disahkan.</p>:data.jogging_records.slice(0,5).map(row=><div className="athlete-portal-line" key={row.id}><span>{formatDate(row.record_date)} · {row.distance_km} km{row.personal_best?" · PB":""}</span><strong>{Math.floor(row.duration_seconds/60)}:{String(row.duration_seconds%60).padStart(2,"0")}</strong></div>)}
+          </article>
+          <article className="athlete-portal-panel"><h4>Penilaian jurulatih</h4>
+            {data.coach_assessments.length===0?<p>Belum ada penilaian coach.</p>:data.coach_assessments.slice(0,5).map(row=><div className="athlete-portal-assessment" key={row.id}><div className="athlete-portal-line"><span>{formatDate(row.assessment_date)}</span><strong>{row.overall_score}/10 · +{row.merit_points} merit</strong></div>{row.coach_comment&&<p>{row.coach_comment}</p>}</div>)}
+          </article>
+          <article className="athlete-portal-panel"><h4>Kehadiran</h4>
+            {data.attendance_records.length===0?<p>Belum ada rekod kehadiran.</p>:data.attendance_records.slice(0,8).map(row=>{const session=data.sessions.find(item=>item.id===row.session_id);return <div className="athlete-portal-line" key={row.id}><span>{session?.session_title??formatDate(row.marked_at.slice(0,10))}</span><strong>{row.attendance_status==="hadir"?"Hadir":row.attendance_status==="lewat"?"Lewat":row.attendance_status==="tidak_hadir"?"Tidak hadir":row.attendance_status}</strong></div>;})}
+          </article>
+        </div>
+        <p className="participant-module-note">Paparan ini hanya menunjukkan rekod atlet yang memiliki kad QR ini. Scorecard, jogging dan penilaian hanya dikira selepas disahkan jurulatih.</p>
+      </section>
+    )}
     {activeTab === "utama" && (
       <section className="participant-dashboard-grid">
         <article className="participant-dashboard-tile">
@@ -555,7 +603,7 @@ export default function PublicAttendance({ token }: { token: string }) {
         <article className="participant-dashboard-tile">
           <span className="eyebrow">PRESTASI</span><strong>Skor & ER</strong>
           <p>Semak rekod skor dan keputusan perlawanan apabila modul dibuka.</p>
-          <button type="button" onClick={() => setActiveTab("skor")}>Lihat modul →</button>
+          <button type="button" onClick={() => setActiveTab("prestasi")}>Lihat prestasi →</button>
         </article>
       </section>
     )}
