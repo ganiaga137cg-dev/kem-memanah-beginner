@@ -132,6 +132,14 @@ Deno.serve(async (req: Request) => {
           arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error) {
         return json({ error: "Maklumat peserta, jadual atau rekod latihan gagal dimuatkan." }, 500);
       }
+      const rankingsResult = await admin.from("camp_participant_rankings")
+        .select("participant_id,participant_code,full_name,gender,merit_points,verified_end_count,verified_arrow_count,verified_score_total,average_arrow_score,er_matches_played,er_wins,er_win_rate,er_set_points,rank_position")
+        .eq("camp_id", savedToken.camp_id)
+        .order("rank_position", { ascending: true, nullsFirst: false });
+      if (rankingsResult.error) {
+        console.error("Participant rankings lookup failed:", rankingsResult.error.message);
+        return json({ error: "Ranking peserta tidak dapat dimuatkan." }, 500);
+      }
       const participantMatches = matchesResult.data ?? [];
       const matchIds = participantMatches.map((item) => item.id);
       let erEnds: Record<string, unknown>[] = [];
@@ -187,6 +195,7 @@ Deno.serve(async (req: Request) => {
         er_match_ends: erEnds,
         er_submissions: ownErSubmissions,
         er_opponents: opponents,
+        rankings: rankingsResult.data ?? [],
         merit_points: (meritLedgerResult.data ?? []).reduce((sum, item) => sum + Number(item.points ?? 0), 0),
         arrow_rule: {
           daily_arrow_target: meritRulesResult.data?.daily_arrow_target ?? 250,
