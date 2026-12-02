@@ -548,10 +548,10 @@ async function loadMatches() {
             <thead><tr><th>KED.</th><th>ATLET</th><th>MAIN</th><th>MENANG</th><th>KALAH</th><th>WIN RATE</th><th>MATA SET</th></tr></thead>
             <tbody>{rankingRows.map((item) => (
               <tr key={item.participant.id} className={item.rank !== null && item.rank <= 3 ? `er-rank-top er-rank-${item.rank}` : ""}>
-                <td><span className="er-rank-medal">{item.rank === 1 ? "🥇" : item.rank === 2 ? "🥈" : item.rank === 3 ? "🥉" : item.rank === null ? "—" : item.rank}</span></td>
-                <td><div className="er-rank-person"><span>{item.participant.full_name.slice(0,1).toUpperCase()}</span><div><strong>{item.participant.full_name}</strong><small>{item.participant.participant_code}</small></div></div></td>
-                <td>{item.played}</td><td><strong className="er-wins-count">{item.wins}</strong></td><td>{item.losses}</td>
-                <td>{item.played ? `${item.winRate.toFixed(1)}%` : "—"}</td><td>{item.setPoints}</td>
+                <td data-label="Kedudukan"><span className="er-rank-medal">{item.rank === 1 ? "🥇" : item.rank === 2 ? "🥈" : item.rank === 3 ? "🥉" : item.rank === null ? "—" : item.rank}</span></td>
+                <td data-label="Atlet"><div className="er-rank-person"><span>{item.participant.full_name.slice(0,1).toUpperCase()}</span><div><strong>{item.participant.full_name}</strong><small>{item.participant.participant_code}</small></div></div></td>
+                <td data-label="Main">{item.played}</td><td data-label="Menang"><strong className="er-wins-count">{item.wins}</strong></td><td data-label="Kalah">{item.losses}</td>
+                <td data-label="Win rate">{item.played ? `${item.winRate.toFixed(1)}%` : "—"}</td><td data-label="Mata set">{item.setPoints}</td>
               </tr>
             ))}</tbody>
           </table></div>
