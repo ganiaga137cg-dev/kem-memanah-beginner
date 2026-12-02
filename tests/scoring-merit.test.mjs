@@ -10,6 +10,10 @@ const formatSql = await readFile(
   new URL("../supabase/migrations/20261202124600_limit_scoring_to_two_sets.sql", import.meta.url),
   "utf8",
 );
+const publicEndpoint = await readFile(
+  new URL("../supabase/functions/public-camp-attendance/index.ts", import.meta.url),
+  "utf8",
+);
 
 function expectedMerit(distance, score) {
   if (distance === 70) {
@@ -85,4 +89,19 @@ test("one review and one ledger entry per athlete, session and distance", () => 
 test("scorecard database constraint allows only two sets and six arrows per end", () => {
   assert.match(formatSql, /check \(set_number >= 1 and set_number <= 2\)/);
   assert.match(formatSql, /jsonb_array_length\(arrow_scores\) = 6/);
+});
+
+test("athlete score endpoint rejects set 3 and invalid end numbers", () => {
+  assert.match(publicEndpoint, /setNumber < 1 \|\| setNumber > 2/);
+  assert.match(publicEndpoint, /endNumber < 1 \|\| endNumber > 6/);
+});
+
+test("athlete score endpoint requires exactly six integer arrow scores from 0 to 10", () => {
+  assert.match(publicEndpoint, /arrowScores\.length !== 6/);
+  assert.match(publicEndpoint, /Number\.isInteger\(value\) && Number\(value\) >= 0 && Number\(value\) <= 10/);
+});
+
+test("athlete cannot edit an end after coach verification", () => {
+  assert.match(publicEndpoint, /if \(existing\?\.verified_at\)/);
+  assert.match(publicEndpoint, /\.is\("verified_at", null\)/);
 });
