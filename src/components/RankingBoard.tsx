@@ -102,7 +102,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
       <div className="section-heading section-heading-top ranking-heading">
         <div>
           <div className="eyebrow">PRESTASI & MATA MERIT</div>
-          <h2>Ranking Keseluruhan</h2>
+          <h2>Ranking Merit Atlet</h2>
         </div>
         <button type="button" className="secondary-button ranking-refresh" disabled={loading || !campId}
           onClick={() => {
@@ -150,7 +150,7 @@ export default function RankingBoard({ camps, defaultCampId }: RankingBoardProps
           {topThree.length > 0 && (
             <div className="ranking-podium" aria-label="Tiga kedudukan teratas">
               {topThree.map((row) => (
-                <article className={`ranking-podium-card ranking-podium-${row.rank_position}`} key={row.participant_id}>
+                <article className={`ranking-podium-card ranking-podium-${rankFor(row, genderFilter)}`} key={row.participant_id}>
                   <span>{rankFor(row, genderFilter) === 1 ? "KEDUDUKAN 1" : rankFor(row, genderFilter) === 2 ? "KEDUDUKAN 2" : "KEDUDUKAN 3"}</span>
                   <strong>{scoreDisplayName(row.full_name, nicknameById[row.participant_id])}</strong>
                   <small>{row.full_name}</small><small>{row.participant_code}</small>
