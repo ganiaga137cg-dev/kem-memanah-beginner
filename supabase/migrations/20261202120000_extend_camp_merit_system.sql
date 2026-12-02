@@ -292,7 +292,9 @@ create index if not exists participant_jogging_camp_status_idx
 
 alter table public.participant_jogging_submissions enable row level security;
 revoke all on public.participant_jogging_submissions from anon;
-grant select, update on public.participant_jogging_submissions to authenticated;
+grant select on public.participant_jogging_submissions to authenticated;
+revoke update on public.participant_jogging_submissions from authenticated;
+grant update (status, coach_note, reviewed_by, reviewed_at) on public.participant_jogging_submissions to authenticated;
 drop policy if exists "Coaches can review jogging submissions" on public.participant_jogging_submissions;
 create policy "Coaches can review jogging submissions"
   on public.participant_jogging_submissions for select to authenticated
@@ -363,6 +365,16 @@ create trigger jogging_submissions_sync_merit
 after insert or update or delete on public.participant_jogging_submissions
 for each row execute function public.sync_jogging_merit();
 
+drop trigger if exists jogging_submissions_set_updated_at on public.participant_jogging_submissions;
+create trigger jogging_submissions_set_updated_at
+before update on public.participant_jogging_submissions
+for each row execute function public.set_updated_at();
+
+drop trigger if exists audit_participant_jogging_submissions on public.participant_jogging_submissions;
+create trigger audit_participant_jogging_submissions
+after insert or update or delete on public.participant_jogging_submissions
+for each row execute function private.write_audit_log();
+
 create table if not exists public.participant_coach_assessments (
   id uuid primary key default gen_random_uuid(),
   camp_id uuid not null,
@@ -417,6 +429,11 @@ create trigger coach_assessments_add_merit
 after insert on public.participant_coach_assessments
 for each row execute function public.add_coach_assessment_merit();
 
+drop trigger if exists audit_participant_coach_assessments on public.participant_coach_assessments;
+create trigger audit_participant_coach_assessments
+after insert on public.participant_coach_assessments
+for each row execute function private.write_audit_log();
+
 -- Coaches can read the ledger and review submissions. Only Admin can write manual adjustments.
 drop policy if exists "Enabled staff manage merit ledger" on public.participant_merit_ledger;
 drop policy if exists "Enabled staff read merit ledger" on public.participant_merit_ledger;
@@ -426,7 +443,8 @@ create policy "Enabled staff read merit ledger"
 drop policy if exists "Admins insert manual merit adjustments" on public.participant_merit_ledger;
 create policy "Admins insert manual merit adjustments"
   on public.participant_merit_ledger for insert to authenticated
-  with check (private.is_kem_admin() and event_type = 'manual_adjustment' and nullif(trim(note), '') is not null);
+  with check (private.is_kem_admin() and event_type = 'manual_adjustment'
+    and created_by = (select auth.uid()) and nullif(trim(note), '') is not null);
 drop policy if exists "Admins update merit ledger" on public.participant_merit_ledger;
 create policy "Admins update merit ledger"
   on public.participant_merit_ledger for update to authenticated
@@ -510,6 +528,9 @@ create trigger er_matches_sync_merit
 after insert or update or delete on public.er_matches
 for each row execute function public.sync_er_ranking_merit();
 
+revoke update on public.profiles from authenticated;
+grant update (display_name, updated_at, role, can_view_merit_reports, access_enabled) on public.profiles to authenticated;
+
 create table if not exists public.camp_final_merit_reports (
   id uuid primary key default gen_random_uuid(),
   camp_id uuid not null references public.camps(id) on delete cascade,
@@ -526,6 +547,11 @@ drop policy if exists "Authorized staff can view final merit reports" on public.
 create policy "Authorized staff can view final merit reports"
   on public.camp_final_merit_reports for select to authenticated
   using (private.can_view_merit_reports());
+
+drop trigger if exists audit_camp_final_merit_reports on public.camp_final_merit_reports;
+create trigger audit_camp_final_merit_reports
+after insert on public.camp_final_merit_reports
+for each row execute function private.write_audit_log();
 
 create or replace function public.generate_camp_merit_report(p_camp_id uuid)
 returns table(report_id uuid, version_number integer, generated_at timestamptz)
@@ -570,21 +596,20 @@ begin
       from public.camp_participant_rankings r where r.camp_id = p_camp_id and r.gender = 'perempuan'
     ), '[]'::jsonb),
     'merit_breakdown', coalesce((
-      select jsonb_agg(jsonb_build_object(
-        'participant_id', l.participant_id,
-        'event_type', l.event_type,
-        'points', sum(l.points)
-      ) order by l.participant_id, l.event_type)
-      from public.participant_merit_ledger l
-      where l.camp_id = p_camp_id
-      group by l.participant_id, l.event_type
+      select jsonb_agg(to_jsonb(breakdown) order by breakdown.participant_id, breakdown.event_type)
+      from (
+        select l.participant_id, l.event_type, sum(l.points)::integer as points
+        from public.participant_merit_ledger l
+        where l.camp_id = p_camp_id
+        group by l.participant_id, l.event_type
+      ) breakdown
     ), '[]'::jsonb)
   ) into v_snapshot;
 
   insert into public.camp_final_merit_reports
     (camp_id, version_number, snapshot, generated_by)
   values (p_camp_id, v_version, v_snapshot, (select auth.uid()))
-  returning id, camp_final_merit_reports.generated_at
+  returning id, generated_at
   into v_report_id, v_generated_at;
 
   return query select v_report_id, v_version, v_generated_at;
