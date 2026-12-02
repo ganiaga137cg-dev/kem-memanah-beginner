@@ -20,6 +20,12 @@ type JoggingRow = {
 type StaffProfile = { id: string; display_name: string; access_enabled: boolean; role: "admin" | "coach"; can_view_merit_reports: boolean };
 type ReportRow = { id: string; version_number: number; snapshot: Record<string, unknown>; generated_at: string };
 
+function normalizedGender(value: string | null | undefined) {
+  const gender = (value ?? "").trim().toLowerCase();
+  if (["lelaki", "male", "m"].includes(gender)) return "lelaki";
+  if (["perempuan", "female", "f"].includes(gender)) return "perempuan";
+  return "other";
+}
 function pointsLabel(value: number) {
   return value > 0 ? `+${value}` : String(value);
 }
@@ -207,7 +213,7 @@ export default function MeritManagement({
     merit_breakdown?: { participant_id: string; event_type: string; points: number }[];
   } | undefined;
   const visibleRankings = useMemo(() => rankings
-    .filter((item) => category === "all" || item.gender === category)
+    .filter((item) => category === "all" || normalizedGender(item.gender) === category)
     .sort((a, b) => {
       const rankA = category === "lelaki" ? a.rank_male : category === "perempuan" ? a.rank_female : a.rank_position;
       const rankB = category === "lelaki" ? b.rank_male : category === "perempuan" ? b.rank_female : b.rank_position;
