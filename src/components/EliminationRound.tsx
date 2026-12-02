@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { supabase } from "../lib/supabase";
 import "./EliminationRound.css";
@@ -29,8 +29,6 @@ type EliminationProps = {
   defaultCampId: string;
 };
 type ScoreDraft = { a: string; b: string };
-type SupabaseClient = NonNullable<typeof supabase>;
-
 const STAGES = [
   "Pusingan 16",
   "Suku Akhir",
@@ -72,6 +70,7 @@ export default function EliminationRound({
 }: EliminationProps) {
   const client = supabase;
   const [campId, setCampId] = useState(defaultCampId);
+  const loadRequestRef = useRef(0);
   const [matches, setMatches] = useState<ERMatch[]>([]);
   const [drafts, setDrafts] = useState<Record<string, ScoreDraft>>({});
   const [loading, setLoading] = useState(false);
@@ -140,10 +139,12 @@ export default function EliminationRound({
     }
   }, [roster, participantAId, participantBId]);
 
-  async function loadMatches(active = true) {
+  async function loadMatches() {
+    const requestId = ++loadRequestRef.current;
     if (!client || !campId) {
       setMatches([]);
       setDrafts({});
+      setLoading(false);
       return;
     }
     setLoading(true);
@@ -154,7 +155,7 @@ export default function EliminationRound({
       .order("stage_name")
       .order("match_number");
 
-    if (!active) return;
+    if (requestId !== loadRequestRef.current) return;
     if (error) {
       setMatches([]);
       setDrafts({});
@@ -173,9 +174,8 @@ export default function EliminationRound({
   }
 
   useEffect(() => {
-    let active = true;
-    void loadMatches(active);
-    return () => { active = false; };
+    void loadMatches();
+    return () => { loadRequestRef.current += 1; };
   }, [client, campId]);
 
   function setScoreDraft(matchId: string, side: "a" | "b", value: string) {
