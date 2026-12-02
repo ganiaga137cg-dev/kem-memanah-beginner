@@ -27,6 +27,7 @@ create index if not exists coach_assessment_participant_idx on public.participan
 create or replace function public.sync_coach_assessment_merit()
 returns trigger language plpgsql security invoker set search_path = ''
 as $$
+declare v_score integer;
 begin
   if tg_op = 'DELETE' then
     delete from public.participant_merit_ledger
@@ -34,11 +35,14 @@ begin
       and event_type = 'coach_assessment' and source_key = old.id::text;
     return old;
   end if;
+  v_score := round((new.stance_score + new.posture_score + new.anchor_score + new.release_score +
+    new.grouping_score + new.consistency_score + new.discipline_score + new.commitment_score +
+    new.development_score)::numeric / 9)::integer;
   if new.status = 'verified' then
-    new.merit_points := new.overall_score;
+    new.merit_points := v_score;
     insert into public.participant_merit_ledger(camp_id, participant_id, event_type, source_key, points, note, created_by)
     values(new.camp_id, new.participant_id, 'coach_assessment', new.id::text, new.merit_points,
-      'Penilaian jurulatih · skor keseluruhan ' || new.overall_score::text || '/10', new.coach_id)
+      'Penilaian jurulatih · skor keseluruhan ' || v_score::text || '/10', new.coach_id)
     on conflict (camp_id, participant_id, event_type, source_key)
     do update set points = excluded.points, note = excluded.note;
   else
