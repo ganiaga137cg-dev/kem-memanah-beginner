@@ -63,16 +63,26 @@ type ParticipantRanking = {
   full_name: string;
   nickname: string | null;
   gender: string | null;
-  merit_points: number;
-  verified_end_count: number;
-  verified_arrow_count: number;
-  verified_score_total: number;
-  average_arrow_score: number | null;
-  er_matches_played: number;
-  er_wins: number;
-  er_win_rate: number | null;
-  er_set_points: number;
   rank_position: number | null;
+  rank_male: number | null;
+  rank_female: number | null;
+};
+type MeritLedgerRecord = {
+  event_type: string;
+  points: number;
+  note: string | null;
+  created_at: string;
+};
+type JoggingSubmission = {
+  id: string;
+  activity_date: string;
+  distance_km: number;
+  duration_seconds: number;
+  status: "pending" | "approved" | "rejected";
+  participant_note: string | null;
+  coach_note: string | null;
+  submitted_at: string;
+  reviewed_at: string | null;
 };
 type LookupResponse = {
   participant: { id: string; full_name: string; nickname: string | null; photo_url: string | null };
@@ -87,6 +97,8 @@ type LookupResponse = {
   er_opponents: EROpponent[];
   rankings: ParticipantRanking[];
   announcements: CampAnnouncement[];
+  merit_ledger: MeritLedgerRecord[];
+  jogging_submissions: JoggingSubmission[];
   merit_points: number;
   arrow_rule: { daily_arrow_target: number; arrows_target_points: number; arrows_below_points: number };
 };
@@ -182,7 +194,13 @@ export default function PublicAttendance({ token }: { token: string }) {
   const [erBusyMatchId, setErBusyMatchId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"utama" | "pengumuman" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
+  const [activeTab, setActiveTab] = useState<"utama" | "pengumuman" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "merit" | "jogging" | "ranking">("utama");
+  const [joggingDistance, setJoggingDistance] = useState("2.5");
+  const [joggingMinutes, setJoggingMinutes] = useState("");
+  const [joggingSeconds, setJoggingSeconds] = useState("00");
+  const [joggingNote, setJoggingNote] = useState("");
+  const [joggingBusy, setJoggingBusy] = useState(false);
+  const [rankingCategory, setRankingCategory] = useState<"all" | "lelaki" | "perempuan">("all");
 
   async function loadRecords() {
     if (!client) {
@@ -297,6 +315,50 @@ export default function PublicAttendance({ token }: { token: string }) {
     } finally {
       setArrowBusy(false);
     }
+  }
+
+  async function submitJogging(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!client || joggingBusy) return;
+    const minutes = Number(joggingMinutes);
+    const seconds = Number(joggingSeconds);
+    const durationSeconds = minutes * 60 + seconds;
+    if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440 ||
+        !Number.isInteger(seconds) || seconds < 0 || seconds > 59 ||
+        durationSeconds < 1 || durationSeconds > 86400) {
+      setError("Masukkan masa jogging yang sah dalam minit dan saat.");
+      return;
+    }
+    if (joggingNote.trim().length > 500) {
+      setError("Catatan jogging tidak boleh melebihi 500 aksara.");
+      return;
+    }
+    setJoggingBusy(true);
+    setError("");
+    setNotice("");
+    const { data: result, error: requestError } = await client.functions.invoke<{ submitted: boolean; record: JoggingSubmission }>(
+      "public-camp-attendance",
+      { body: {
+        action: "jogging_submit", token, distance_km: Number(joggingDistance),
+        duration_seconds: durationSeconds, participant_note: joggingNote.trim(),
+      } },
+    );
+    setJoggingBusy(false);
+    if (requestError || !result?.record) {
+      setError(requestError ? await readFunctionError(requestError) : "Rekod jogging tidak berjaya dihantar.");
+      return;
+    }
+    setData((current) => current ? {
+      ...current,
+      jogging_submissions: [
+        result.record,
+        ...current.jogging_submissions.filter((item) =>
+          !(item.activity_date === result.record.activity_date && item.distance_km === result.record.distance_km)
+        ),
+      ],
+    } : current);
+    setJoggingNote("");
+    setNotice("Rekod jogging berjaya dihantar. Merit akan dikira selepas jurulatih mengesahkan rekod.");
   }
 
   function scoreKey(setNumber: number, endNumber: number) {
@@ -510,7 +572,7 @@ export default function PublicAttendance({ token }: { token: string }) {
       {([
         ["utama", "Papan Pemuka"], ["pengumuman", "Pengumuman"], ["jadual", "Jadual Program"], ["kehadiran", "Kehadiran"],
         ["anakpanah", "Kiraan Anak Panah"], ["profil", "Profil Peserta"],
-        ["skor", "Skor Memanah"], ["er", "Elimination Round"], ["ranking", "Ranking"],
+        ["skor", "Skor Memanah"], ["er", "Elimination Round"], ["merit", "Merit Saya"], ["jogging", "Jogging"], ["ranking", "Ranking"],
       ] as const).map(([key, label]) => (
         <button key={key} type="button" className={activeTab === key ? "participant-menu-active" : ""} onClick={() => setActiveTab(key)}>{label}</button>
       ))}
@@ -875,47 +937,127 @@ export default function PublicAttendance({ token }: { token: string }) {
         )}
       </section>
     )}
+    {activeTab === "merit" && (
+      <section className="participant-coming-panel participant-ranking-panel">
+        <div className="public-score-heading">
+          <div><span className="eyebrow">MERIT PERIBADI</span><h3>Merit saya</h3></div>
+          <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
+        </div>
+        <div className="public-ranking-mine">
+          <span>JUMLAH MERIT DISAHKAN</span>
+          <strong>{formatPoints(data.merit_points)}</strong>
+          <small>Hanya merit yang telah disahkan dikira.</small>
+        </div>
+        {data.merit_ledger.length === 0 ? <p className="participant-module-note">Belum ada merit yang disahkan untuk KEM ini.</p> : (
+          <div className="public-ranking-list">
+            {data.merit_ledger.map((item, index) => (
+              <article className="public-ranking-item" key={item.event_type + item.created_at + index}>
+                <div className="public-ranking-person">
+                  <strong>{({
+                    attendance_present: "Kehadiran",
+                    attendance_punctual: "Tepat masa",
+                    attendance_late: "Lewat",
+                    attendance_absent: "Tidak hadir",
+                    arrows_target_met: "Cukup 250 anak panah",
+                    scoring_points: "Scoring",
+                    er_points: "Ranking ER",
+                    jogging_points: "Jogging",
+                    coach_assessment: "Penilaian jurulatih",
+                    manual_adjustment: "Pelarasan merit",
+                    late: "Lewat",
+                  } as Record<string, string>)[item.event_type] ?? item.event_type}</strong>
+                  <small>{item.note || "Rekod merit"} · {formatAnnouncementDate(item.created_at)}</small>
+                </div>
+                <strong>{formatPoints(item.points)}</strong>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    )}
+    {activeTab === "jogging" && (
+      <section className="participant-coming-panel participant-ranking-panel">
+        <div className="public-score-heading">
+          <div><span className="eyebrow">KECERGASAN FIZIKAL</span><h3>Hantar rekod jogging</h3></div>
+          <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
+        </div>
+        <p>Masukkan jarak dan masa yang dicapai. Rekod akan disemak oleh jurulatih sebelum merit diberikan.</p>
+        <form className="public-jogging-form" onSubmit={submitJogging}>
+          <label>Jarak
+            <select value={joggingDistance} onChange={(event) => setJoggingDistance(event.target.value)}>
+              <option value="2.5">2.5 km</option><option value="4.8">4.8 km</option>
+            </select>
+          </label>
+          <div className="public-jogging-time">
+            <label>Minit<input type="number" min="0" max="1440" inputMode="numeric" value={joggingMinutes} onChange={(event) => setJoggingMinutes(event.target.value)} placeholder="Minit" required /></label>
+            <label>Saat<input type="number" min="0" max="59" inputMode="numeric" value={joggingSeconds} onChange={(event) => setJoggingSeconds(event.target.value)} placeholder="00" required /></label>
+          </div>
+          <label>Catatan (pilihan)<textarea maxLength={500} value={joggingNote} onChange={(event) => setJoggingNote(event.target.value)} placeholder="Catatan ringkas jika perlu" /></label>
+          <button className="primary-button" type="submit" disabled={joggingBusy || !joggingMinutes.trim()}>
+            {joggingBusy ? "Menghantar…" : "Hantar rekod jogging"}
+          </button>
+        </form>
+        <div className="public-jogging-rules">
+          <p><strong>2.5 km:</strong> lengkap +1 mata; bawah 15:00 tambah +1.</p>
+          <p><strong>4.8 km:</strong> lengkap +2 mata; bawah 40:00 tambah +2.</p>
+          <small>Rekod hanya masuk dalam merit selepas jurulatih mengesahkan.</small>
+        </div>
+        <h4>Sejarah rekod saya</h4>
+        {data.jogging_submissions.length === 0 ? <p className="participant-module-note">Belum ada rekod jogging.</p> : (
+          <div className="public-ranking-list">
+            {data.jogging_submissions.map((item) => (
+              <article className="public-ranking-item" key={item.id}>
+                <div className="public-ranking-person">
+                  <strong>{Number(item.distance_km).toFixed(1)} km · {Math.floor(item.duration_seconds / 60)}:{String(item.duration_seconds % 60).padStart(2, "0")}</strong>
+                  <small>{dateLabel(item.activity_date)}{item.coach_note ? " · " + item.coach_note : ""}</small>
+                </div>
+                <span className={`merit-status merit-status-${item.status}`}>{item.status === "pending" ? "Menunggu" : item.status === "approved" ? "Disahkan" : "Ditolak"}</span>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    )}
     {activeTab === "ranking" && (
       <section className="participant-coming-panel participant-ranking-panel">
         <div className="public-score-heading">
           <div><span className="eyebrow">RANKING KEM</span><h3>Kedudukan peserta</h3></div>
           <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
         </div>
-        <p>Kedudukan berdasarkan mata merit terkumpul. Jika seri, purata skor anak panah yang disahkan dan prestasi Elimination Round digunakan sebagai pemisah.</p>
+        <p>Ranking menunjukkan kedudukan sahaja. Jumlah merit dan pecahan markah atlet lain tidak dipaparkan.</p>
+        <div className="merit-category-tabs">
+          <button type="button" className={rankingCategory === "all" ? "active" : ""} onClick={() => setRankingCategory("all")}>Keseluruhan</button>
+          <button type="button" className={rankingCategory === "lelaki" ? "active" : ""} onClick={() => setRankingCategory("lelaki")}>Lelaki</button>
+          <button type="button" className={rankingCategory === "perempuan" ? "active" : ""} onClick={() => setRankingCategory("perempuan")}>Perempuan</button>
+        </div>
         {(() => {
+          const rankOf = (item: ParticipantRanking) => rankingCategory === "lelaki"
+            ? item.rank_male
+            : rankingCategory === "perempuan" ? item.rank_female : item.rank_position;
           const mine = data.rankings.find((item) => item.participant_id === data.participant.id);
-          return mine ? <div className="public-ranking-mine">
-            <span>KEDUDUKAN ANDA</span>
-            <strong>{mine.rank_position === null ? "Belum ada rekod" : `#${mine.rank_position}`}</strong>
-            <small>{formatPoints(mine.merit_points)} mata merit</small>
-          </div> : null;
+          const minePosition = mine ? rankOf(mine) : null;
+          const visible = data.rankings
+            .filter((item) => rankingCategory === "all" || item.gender === rankingCategory)
+            .sort((a, b) => (rankOf(a) ?? Number.MAX_SAFE_INTEGER) - (rankOf(b) ?? Number.MAX_SAFE_INTEGER) ||
+              a.full_name.localeCompare(b.full_name, "ms-MY"));
+          return <>
+            {mine && <div className="public-ranking-mine">
+              <span>KEDUDUKAN ANDA</span>
+              <strong>{minePosition === null ? "Belum ada kedudukan" : `#${minePosition}`}</strong>
+            </div>}
+            {visible.length === 0 ? <p className="participant-module-note">Belum ada peserta aktif untuk dipaparkan.</p> : (
+              <div className="public-ranking-list">
+                {visible.map((item) => (
+                  <article className={item.participant_id === data.participant.id ? "public-ranking-item public-ranking-item-mine" : "public-ranking-item"} key={item.participant_id}>
+                    <span className="public-ranking-position">{rankOf(item) === null ? "—" : `#${rankOf(item)}`}</span>
+                    <div className="public-ranking-person"><strong>{scoreDisplayName(item.full_name, item.nickname)}</strong></div>
+                  </article>
+                ))}
+              </div>
+            )}
+          </>;
         })()}
-        {data.rankings.length === 0 ? <p className="participant-module-note">Belum ada peserta aktif untuk dipaparkan.</p> : (
-          <div className="public-ranking-list">
-            {data.rankings.map((item) => (
-              <article className={item.participant_id === data.participant.id ? "public-ranking-item public-ranking-item-mine" : "public-ranking-item"} key={item.participant_id}>
-                <span className="public-ranking-position">{item.rank_position === null ? "—" : `#${item.rank_position}`}</span>
-                <div className="public-ranking-person">
-                  <strong>{item.full_name}</strong>
-                  <small>{item.participant_code}</small>
-                </div>
-                <div className="public-ranking-merit">
-                  <strong>{item.merit_points > 0 ? `+${item.merit_points}` : item.merit_points}</strong>
-                  <small>mata merit</small>
-                </div>
-                <div className="public-ranking-performance">
-                  <strong>{item.average_arrow_score === null ? "—" : `${Number(item.average_arrow_score).toFixed(2)}/10`}</strong>
-                  <small>purata skor</small>
-                </div>
-                <div className="public-ranking-er">
-                  <strong>{item.er_wins}/{item.er_matches_played}</strong>
-                  <small>menang ER</small>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-        <small className="participant-module-note">Scorecard hanya dikira selepas disahkan jurulatih. Perlawanan BYE tidak dikira sebagai kemenangan ER.</small>
+        <small className="participant-module-note">Jika jumlah merit sama, atlet berkongsi kedudukan yang sama.</small>
       </section>
     )}
     {notice && <div className="public-notice public-notice-success">{notice}</div>}
