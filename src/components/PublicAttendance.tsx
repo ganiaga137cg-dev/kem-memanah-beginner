@@ -48,6 +48,14 @@ type ERSubmissionRecord = {
   arrow_scores: number[]; shoot_off_distance_mm: number | null; submitted_at: string;
 };
 type EROpponent = { id: string; full_name: string; participant_code: string };
+type CampAnnouncement = {
+  id: string;
+  title: string;
+  message: string;
+  category: "general" | "schedule" | "urgent" | "equipment";
+  publish_at: string;
+  expires_at: string | null;
+};
 type ParticipantRanking = {
   participant_id: string;
   participant_code: string;
@@ -76,6 +84,7 @@ type LookupResponse = {
   er_submissions: ERSubmissionRecord[];
   er_opponents: EROpponent[];
   rankings: ParticipantRanking[];
+  announcements: CampAnnouncement[];
   merit_points: number;
   arrow_rule: { daily_arrow_target: number; arrows_target_points: number; arrows_below_points: number };
 };
@@ -116,6 +125,12 @@ const categoryLabels: Record<string, string> = {
   penutup: "Penutup",
   aktiviti: "Aktiviti",
 };
+function formatAnnouncementDate(value: string) {
+  return new Intl.DateTimeFormat("ms-MY", {
+    timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric",
+    hour: "numeric", minute: "2-digit", hour12: true,
+  }).format(new Date(value));
+}
 function formatServerTimestamp(value: string) {
   return new Intl.DateTimeFormat("ms-MY", {
     timeZone: "Asia/Kuala_Lumpur", hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true,
@@ -160,7 +175,7 @@ export default function PublicAttendance({ token }: { token: string }) {
   const [erBusyMatchId, setErBusyMatchId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [activeTab, setActiveTab] = useState<"utama" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
+  const [activeTab, setActiveTab] = useState<"utama" | "pengumuman" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
 
   async function loadRecords() {
     if (!client) {
@@ -486,13 +501,38 @@ export default function PublicAttendance({ token }: { token: string }) {
     </div>
     <nav className="participant-portal-menu" aria-label="Menu peserta">
       {([
-        ["utama", "Papan Pemuka"], ["jadual", "Jadual Program"], ["kehadiran", "Kehadiran"],
+        ["utama", "Papan Pemuka"], ["pengumuman", "Pengumuman"], ["jadual", "Jadual Program"], ["kehadiran", "Kehadiran"],
         ["anakpanah", "Kiraan Anak Panah"], ["profil", "Profil Peserta"],
         ["skor", "Skor Memanah"], ["er", "Elimination Round"], ["ranking", "Ranking"],
       ] as const).map(([key, label]) => (
         <button key={key} type="button" className={activeTab === key ? "participant-menu-active" : ""} onClick={() => setActiveTab(key)}>{label}</button>
       ))}
     </nav>
+    {activeTab === "pengumuman" && (
+      <section className="participant-announcements">
+        <div className="public-section-heading">
+          <div><span className="eyebrow">HEBAHAN RASMI KEM</span><h3>Pengumuman & makluman</h3></div>
+          <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
+        </div>
+        {data.announcements.length === 0 ? (
+          <p className="participant-module-note">Tiada pengumuman aktif buat masa ini.</p>
+        ) : (
+          <div className="participant-announcement-list">
+            {data.announcements.map((item) => (
+              <article className={"participant-announcement-card participant-announcement-" + item.category} key={item.id}>
+                <div className="participant-announcement-top">
+                  <span>{item.category === "urgent" ? "PENTING" : item.category === "schedule" ? "JADUAL" : item.category === "equipment" ? "PERALATAN" : "UMUM"}</span>
+                  <time dateTime={item.publish_at}>{formatAnnouncementDate(item.publish_at)}</time>
+                </div>
+                <h4>{item.title}</h4>
+                <p>{item.message}</p>
+                {item.expires_at && <small>Makluman ini sah sehingga {formatAnnouncementDate(item.expires_at)}</small>}
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
+    )}
     {activeTab === "utama" && (
       <section className="participant-dashboard-grid">
         <article className="participant-dashboard-tile">
