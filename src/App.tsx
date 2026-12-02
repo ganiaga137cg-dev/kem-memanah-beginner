@@ -464,7 +464,7 @@ function App() {
     setBusy(true);
     const { error } = await client.auth.resetPasswordForEmail(adminLoginEmail, { redirectTo: "https://kem-recurve-kedah.netlify.app" });
     setBusy(false);
-    setNotice(error ? "Permintaan pemulihan kata laluan tidak berjaya." : "Pautan pemulihan telah dihantar ke e-mel pemulihan akaun Admin.");
+    setNotice(error ? `Permintaan pemulihan gagal: ${error.message}` : "Pautan pemulihan telah dihantar ke e-mel pemulihan akaun Admin.");
   }
   async function handleSignOut() {
     if (!client) return;
