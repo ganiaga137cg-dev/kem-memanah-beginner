@@ -545,7 +545,7 @@ begin
 
   select count(*)::integer into v_participant_count
   from public.camp_participants
-  where camp_id = v_camp_id and registration_status = 'active';
+  where camp_id = v_camp_id and registration_status in ('active', 'completed');
 
   v_expected_matches := (v_participant_count * (v_participant_count - 1)) / 2;
 
@@ -728,7 +728,7 @@ with roster as (
   select cp.camp_id, p.id as participant_id, p.participant_code, p.full_name, p.gender
   from public.camp_participants cp
   join public.participants p on p.id = cp.participant_id
-  where cp.registration_status = 'active'
+  where cp.registration_status in ('active', 'completed')
 ),
 merit as (
   select camp_id, participant_id,
