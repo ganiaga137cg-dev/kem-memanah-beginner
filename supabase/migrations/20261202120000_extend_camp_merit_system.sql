@@ -481,7 +481,7 @@ grant select, insert on public.participant_coach_assessments to authenticated;
 drop policy if exists "Staff can view coach assessments" on public.participant_coach_assessments;
 create policy "Staff can view coach assessments"
   on public.participant_coach_assessments for select to authenticated
-  using (private.can_manage_merit());
+  using (private.can_view_merit_reports());
 drop policy if exists "Coaches can create assessments" on public.participant_coach_assessments;
 create policy "Coaches can create assessments"
   on public.participant_coach_assessments for insert to authenticated
@@ -524,7 +524,7 @@ drop policy if exists "Enabled staff manage merit ledger" on public.participant_
 drop policy if exists "Enabled staff read merit ledger" on public.participant_merit_ledger;
 create policy "Enabled staff read merit ledger"
   on public.participant_merit_ledger for select to authenticated
-  using (private.can_manage_merit());
+  using (private.can_view_merit_reports());
 drop policy if exists "Admins insert manual merit adjustments" on public.participant_merit_ledger;
 create policy "Admins insert manual merit adjustments"
   on public.participant_merit_ledger for insert to authenticated
@@ -832,7 +832,27 @@ select
     then category_rank else null::integer end as rank_female
 from ranked;
 
-revoke all on public.camp_participant_rankings from anon;
-grant select on public.camp_participant_rankings to authenticated, service_role;
+create or replace function public.get_camp_participant_rankings(p_camp_id uuid)
+returns setof public.camp_participant_rankings
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $
+begin
+  if not private.can_view_merit_reports() then
+    raise exception 'Laporan merit hanya untuk Admin dan jurulatih yang diberi akses.' using errcode = '42501';
+  end if;
+  return query
+    select * from public.camp_participant_rankings
+    where camp_id = p_camp_id;
+end;
+$;
+
+revoke all on function public.get_camp_participant_rankings(uuid) from public, anon;
+grant execute on function public.get_camp_participant_rankings(uuid) to authenticated;
+
+revoke all on public.camp_participant_rankings from anon, authenticated;
+grant select on public.camp_participant_rankings to service_role;
 
 commit;
