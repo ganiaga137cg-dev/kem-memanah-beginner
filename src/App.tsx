@@ -10,8 +10,9 @@ import RankingBoard from "./components/RankingBoard";
 import ReportsAnalytics from "./components/ReportsAnalytics";
 import Announcements from "./components/Announcements";
 import Settings from "./components/Settings";
+import ActivityLog from "./components/ActivityLog";
 
-type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "ranking" | "reports" | "announcements" | "settings";
+type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "ranking" | "reports" | "announcements" | "activity" | "settings";
 
 const navSections: { label: string; items: { page: Page; label: string; icon: string; available: boolean }[] }[] = [
   { label: "UTAMA", items: [
@@ -32,6 +33,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
   ] },
   { label: "SISTEM", items: [
     { page: "announcements", label: "Pengumuman", icon: "◉", available: true },
+    { page: "activity", label: "Log Aktiviti", icon: "◴", available: true },
     { page: "settings", label: "Tetapan", icon: "⚙", available: true },
   ] },
 ];
@@ -48,6 +50,7 @@ const pageTitles: Record<Page, string> = {
   ranking: "Ranking Keseluruhan",
   reports: "Laporan & Analitik",
   announcements: "Pengumuman",
+  activity: "Jejak Aktiviti",
   settings: "Tetapan Sistem",
 };
 
@@ -63,6 +66,7 @@ const pageDescriptions: Record<Page, string> = {
   ranking: "Kedudukan keseluruhan berdasarkan prestasi dan mata merit.",
   reports: "Hasilkan ringkasan kem, prestasi dan laporan PDF.",
   announcements: "Hebahan jadual, perubahan masa dan makluman rasmi kem.",
+  activity: "Semak sejarah perubahan data dan tindakan dalam sistem.",
   settings: "Profil akaun Admin dan keselamatan akses sistem.",
 };
 type Camp = {
@@ -1032,6 +1036,10 @@ function App() {
 
         {page === "announcements" && (
           <Announcements camps={camps} defaultCampId={selectedCampId} />
+        )}
+
+        {page === "activity" && session?.user && (
+          <ActivityLog camps={camps} currentUserId={session.user.id} />
         )}
 
         {page === "settings" && session?.user && (
