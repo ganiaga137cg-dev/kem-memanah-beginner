@@ -12,8 +12,9 @@ import ReportsAnalytics from "./components/ReportsAnalytics";
 import Announcements from "./components/Announcements";
 import Settings from "./components/Settings";
 import ActivityLog from "./components/ActivityLog";
+import MeritManagement from "./components/MeritManagement";
 
-type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "er-ranking" | "ranking" | "reports" | "announcements" | "activity" | "settings";
+type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "er-ranking" | "merit" | "ranking" | "reports" | "announcements" | "activity" | "settings";
 
 const navSections: { label: string; items: { page: Page; label: string; icon: string; available: boolean }[] }[] = [
   { label: "UTAMA", items: [
@@ -29,6 +30,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
     { page: "elimination", label: "Pertandingan Rotate (ER)", icon: "⚔", available: true },
   ] },
   { label: "PRESTASI", items: [
+    { page: "merit", label: "Sistem Merit Atlet", icon: "✦", available: true },
     { page: "er-ranking", label: "Ranking ER", icon: "🏆", available: true },
     { page: "ranking", label: "Ranking Keseluruhan", icon: "↗", available: true },
     { page: "reports", label: "Laporan", icon: "▤", available: true },
@@ -50,6 +52,7 @@ const pageTitles: Record<Page, string> = {
   scoring: "Skor Memanah",
   elimination: "Pertandingan Rotate (ER)",
   "er-ranking": "Ranking ER",
+  merit: "Sistem Merit Atlet",
   ranking: "Ranking Keseluruhan",
   reports: "Laporan & Analitik",
   announcements: "Pengumuman",
@@ -67,6 +70,7 @@ const pageDescriptions: Record<Page, string> = {
   scoring: "Rekod skor memanah mengikut jarak, set, end dan anak panah.",
   elimination: "Jadual rotate semua lawan semua, keputusan dan rekod perlawanan ER.",
   "er-ranking": "Leaderboard liga ER berdasarkan jumlah kemenangan atlet.",
+  merit: "Pengurusan merit, penilaian jurulatih, jogging dan laporan akhir KEM.",
   ranking: "Kedudukan keseluruhan berdasarkan prestasi dan mata merit.",
   reports: "Hasilkan ringkasan kem, prestasi dan laporan PDF.",
   announcements: "Hebahan jadual, perubahan masa dan makluman rasmi kem.",
@@ -1089,6 +1093,15 @@ function App() {
             participants={participants}
             memberships={memberships}
             defaultCampId={selectedCampId}
+          />
+        )}
+
+        {page === "merit" && session?.user && (
+          <MeritManagement
+            camps={camps}
+            participants={participants}
+            defaultCampId={selectedCampId}
+            currentUserId={session.user.id}
           />
         )}
 
