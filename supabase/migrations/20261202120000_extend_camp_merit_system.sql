@@ -706,11 +706,11 @@ begin
     ), '[]'::jsonb),
     'male', coalesce((
       select jsonb_agg(to_jsonb(r) order by r.rank_male nulls last, r.full_name)
-      from public.camp_participant_rankings r where r.camp_id = p_camp_id and r.gender = 'lelaki'
+      from public.camp_participant_rankings r where r.camp_id = p_camp_id and lower(trim(coalesce(r.gender, ''))) in ('lelaki', 'male', 'm')
     ), '[]'::jsonb),
     'female', coalesce((
       select jsonb_agg(to_jsonb(r) order by r.rank_female nulls last, r.full_name)
-      from public.camp_participant_rankings r where r.camp_id = p_camp_id and r.gender = 'perempuan'
+      from public.camp_participant_rankings r where r.camp_id = p_camp_id and lower(trim(coalesce(r.gender, ''))) in ('perempuan', 'female', 'f')
     ), '[]'::jsonb),
     'merit_breakdown', coalesce((
       select jsonb_agg(to_jsonb(breakdown) order by breakdown.participant_id, breakdown.event_type)
@@ -817,7 +817,15 @@ base as (
 ranked as (
   select b.*,
     rank() over (partition by b.camp_id order by b.merit_points desc)::integer as calculated_rank,
-    rank() over (partition by b.camp_id, b.gender order by b.merit_points desc)::integer as category_rank
+    rank() over (
+      partition by b.camp_id,
+        case
+          when lower(trim(coalesce(b.gender, ''))) in ('lelaki', 'male', 'm') then 'male'
+          when lower(trim(coalesce(b.gender, ''))) in ('perempuan', 'female', 'f') then 'female'
+          else 'other'
+        end
+      order by b.merit_points desc
+    )::integer as category_rank
   from base b
 )
 select
@@ -825,8 +833,8 @@ select
   verified_end_count, verified_arrow_count, verified_score_total, average_arrow_score,
   er_matches_played, er_wins, er_win_rate, er_set_points,
   calculated_rank as rank_position,
-  case when gender = 'lelaki' then category_rank else null::integer end as rank_male,
-  case when gender = 'perempuan' then category_rank else null::integer end as rank_female
+  case when lower(trim(coalesce(gender, ''))) in ('lelaki', 'male', 'm') then category_rank else null::integer end as rank_male,
+  case when lower(trim(coalesce(gender, ''))) in ('perempuan', 'female', 'f') then category_rank else null::integer end as rank_female
 from ranked;
 
 create or replace function public.get_camp_participant_rankings(p_camp_id uuid)
