@@ -222,8 +222,12 @@ export default function ScoringCard({
     const total = complete ? values.reduce((sum, value) => sum + Number(value), 0) : null;
     const record = recordsByKey.get(key);
     const savedValues = Array.isArray(record?.arrow_scores) ? record.arrow_scores : [];
-    const dirty = Boolean(record && complete &&
-      JSON.stringify(values.map(Number)) !== JSON.stringify(savedValues.map(Number)));
+    const normalizedInputs = values.map((value) => value.trim() === "" ? "" : String(Number(value)));
+    const normalizedSaved = Array.from({ length: 6 }, (_, index) =>
+      savedValues[index] === null || savedValues[index] === undefined ? "" : String(Number(savedValues[index])),
+    );
+    const dirty = Boolean(record &&
+      JSON.stringify(normalizedInputs) !== JSON.stringify(normalizedSaved));
     return { key, values, filledCount: filled.length, complete, total, record, dirty };
   }
 
@@ -240,7 +244,7 @@ export default function ScoringCard({
   const overallTotal = setSummaries.reduce((sum, item) => sum + item.total, 0);
   const hasUnsavedEntries = SETS.some((setNumber) => ENDS.some((endNumber) => {
     const summary = getEndSummary(setNumber, endNumber);
-    return summary.filledCount > 0 && !summary.record?.verified_at;
+    return summary.filledCount > 0 && (!summary.record || summary.dirty) && !summary.record?.verified_at;
   }));
 
   async function saveScorecard() {
@@ -252,14 +256,14 @@ export default function ScoringCard({
       distance_m: number;
       set_number: number;
       end_number: number;
-      arrow_scores: Json;
+      arrow_scores: number[];
       updated_at: string;
     }[] = [];
 
     for (const setNumber of SETS) {
       for (const endNumber of ENDS) {
         const summary = getEndSummary(setNumber, endNumber);
-        if (summary.record?.verified_at || summary.filledCount === 0) continue;
+        if (summary.record?.verified_at || summary.filledCount === 0 || (summary.record && !summary.dirty)) continue;
         if (!summary.complete) {
           setMessage(`Set ${setNumber}, End ${endNumber}: lengkapkan keenam-enam skor anak panah sebelum simpan.`);
           setMessageIsError(true);
@@ -272,7 +276,7 @@ export default function ScoringCard({
           distance_m: distance,
           set_number: setNumber,
           end_number: endNumber,
-          arrow_scores: summary.values.map(Number) as Json,
+          arrow_scores: summary.values.map(Number),
           updated_at: new Date().toISOString(),
         });
       }
