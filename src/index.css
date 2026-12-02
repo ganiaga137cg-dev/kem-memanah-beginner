@@ -1270,3 +1270,63 @@ button.program-action:hover { color: #173c30; }
   .topbar-right { width:100%; justify-content:space-between; }
   .signout-button { min-height:42px; }
 }
+
+
+/* Athlete nickname profile editor */
+.participant-nickname-edit {
+  min-height: 30px;
+  margin-top: 6px;
+  padding: 4px 9px;
+  border: 1px solid #cce1e2;
+  border-radius: 8px;
+  background: #f2fbf9;
+  color: #1a6870;
+  font-size: 10px;
+  font-weight: 800;
+}
+.participant-profile-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(15,35,45,.56);
+  backdrop-filter: blur(5px);
+}
+.participant-profile-dialog {
+  width: min(100%, 440px);
+  padding: 22px;
+  border: 1px solid #d9e9e9;
+  border-radius: 20px;
+  background: linear-gradient(145deg,#fff,#f3fbfa);
+  box-shadow: 0 22px 70px rgba(14,43,55,.28);
+  animation: participant-profile-enter .2s ease-out;
+}
+.participant-profile-dialog-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.participant-profile-dialog-top h3 { margin: 4px 0 0; color: #174b5b; font-size: 21px; }
+.participant-profile-close {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d9e7eb;
+  border-radius: 50%;
+  background: #fff;
+  color: #54717c;
+  font-size: 23px;
+  cursor: pointer;
+}
+.participant-profile-fullname { margin: 14px 0 16px; color: #607a84; font-size: 12px; font-weight: 700; }
+.participant-profile-hint { color: #708790; font-size: 11px; line-height: 1.55; }
+.participant-profile-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 7px; }
+.participant-profile-actions button { min-height: 42px; }
+@keyframes participant-profile-enter { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media(max-width:520px) {
+  .participant-profile-dialog { padding: 17px; border-radius: 16px; }
+  .participant-profile-actions { display: grid; grid-template-columns:1fr 1fr; }
+}
+@media(prefers-reduced-motion:reduce) { .participant-profile-dialog { animation:none; } }
