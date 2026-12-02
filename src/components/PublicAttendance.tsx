@@ -60,7 +60,6 @@ type CampAnnouncement = {
 };
 type ParticipantRanking = {
   participant_id: string;
-  participant_code: string;
   full_name: string;
   nickname: string | null;
   gender: string | null;
