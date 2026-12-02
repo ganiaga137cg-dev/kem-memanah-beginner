@@ -72,3 +72,8 @@ create policy "Enabled staff manage coach assessments"
 on public.participant_coach_assessments for all to authenticated
 using (exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.access_enabled = true))
 with check (exists (select 1 from public.profiles p where p.id = (select auth.uid()) and p.access_enabled = true));
+
+drop trigger if exists audit_participant_coach_assessments on public.participant_coach_assessments;
+create trigger audit_participant_coach_assessments
+after insert or update or delete on public.participant_coach_assessments
+for each row execute function private.write_audit_log();
