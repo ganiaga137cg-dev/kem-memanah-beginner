@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import type { FormEvent } from "react";
+import "./JoggingModule.css";
 import { scoreDisplayName } from "../lib/participantNames";
 import { supabase } from "../lib/supabase";
 
@@ -55,7 +57,7 @@ export default function JoggingModule({ camps, participants, memberships, defaul
 
   useEffect(() => { void loadRecords(); }, [campId]);
 
-  async function submitRecord(event: React.FormEvent<HTMLFormElement>) {
+  async function submitRecord(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
     const totalSeconds = Number(minutes) * 60 + Number(seconds);
