@@ -89,7 +89,8 @@ export default function RankingBoard({ camps, defaultCampId, currentUserId }: Ra
       setError(`Nama panggilan peserta gagal dimuatkan: ${profileResult.error.message}`);
     }
     setRows(rankingRows);
-    setNicknameById(Object.fromEntries((profileResult.data ?? [])
+    const nicknameRows = (profileResult.data ?? []) as Array<{ id: string; nickname: string | null }>;
+    setNicknameById(Object.fromEntries(nicknameRows
       .filter((item) => Boolean(item.nickname?.trim()))
       .map((item) => [item.id, item.nickname!.trim()])));
     setLoading(false);
