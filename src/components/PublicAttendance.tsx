@@ -79,6 +79,15 @@ type MeritLedgerRecord = {
   note: string | null;
   created_at: string;
 };
+type ScoringMeritReview = {
+  id: string;
+  session_id: string;
+  distance_m: number;
+  total_score: number;
+  merit_points: number;
+  status: "pending" | "approved";
+  reviewed_at: string | null;
+};
 type JoggingSubmission = {
   id: string;
   activity_date: string;
@@ -97,6 +106,7 @@ type LookupResponse = {
   program: PublicProgramItem[];
   arrow_counts: ArrowCountRecord[];
   scoring_ends: ScoreEndRecord[];
+  scoring_merit_reviews: ScoringMeritReview[];
   er_matches: ERMatchRecord[];
   er_match_ends: ERMatchEndRecord[];
   er_submissions: ERSubmissionRecord[];
@@ -421,6 +431,7 @@ export default function PublicAttendance({ token }: { token: string }) {
       return { ...current, scoring_ends: [...remaining, result.record] };
     });
     setNotice(`Set ${setNumber}, End ${endNumber} berjaya disimpan. Jurulatih boleh menyemak dan mengesahkan skor ini.`);
+    await loadRecords();
   }
 
   function erNextEnd(match: ERMatchRecord) {
@@ -824,6 +835,28 @@ export default function PublicAttendance({ token }: { token: string }) {
                 <small>{scoreDistance} meter</small>
               </article>
             </div>
+            {([70, 50, 30] as number[]).includes(scoreDistance) && (() => {
+              const review = data.scoring_merit_reviews.find((item) =>
+                item.session_id === scoreSessionId && item.distance_m === scoreDistance
+              );
+              const rules = scoreDistance === 70
+                ? "600–610: +5 · 611–619: +8 · 620–629: +10 · 630–639: +12 · 640 ke atas: +15"
+                : scoreDistance === 50
+                  ? "600–615: +1 · 616–629: +2 · 630 ke atas: +3"
+                  : "620–639: +1 · 640–659: +2 · 660 ke atas: +3";
+              return <div className="public-score-merit">
+                <div><strong>MERIT SCORING {scoreDistance}M</strong><small>{rules}</small></div>
+                {review ? <>
+                  <span className={review.status === "approved" ? "public-score-status verified" : "public-score-status pending"}>
+                    {review.status === "approved" ? "Disahkan coach" : "Menunggu pengesahan coach"}
+                  </span>
+                  <strong>{review.total_score}/720 · {review.merit_points > 0 ? "+" : ""}{review.merit_points} mata merit</strong>
+                </> : <small>Lengkapkan 12 end (72 anak panah). Merit dikira selepas semua skor disahkan coach.</small>}
+              </div>;
+            })()}
+            {([60, 40] as number[]).includes(scoreDistance) && (
+              <div className="public-score-merit"><strong>Tiada merit scoring ditetapkan untuk jarak {scoreDistance}m.</strong></div>
+            )}
             <div className="public-score-table-wrap">
               <table className="public-score-table">
                 <thead><tr><th>SET</th><th>END</th>{[1, 2, 3, 4, 5, 6].map((index) => <th key={index}>A{index}</th>)}<th>JUMLAH</th><th>STATUS</th><th></th></tr></thead>
