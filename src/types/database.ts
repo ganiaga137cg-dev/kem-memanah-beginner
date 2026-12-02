@@ -697,6 +697,34 @@ export type Database = {
           },
         ]
       }
+      participant_coach_assessments: {
+        Row: {
+          id: string; camp_id: string; participant_id: string; assessment_date: string;
+          stance_score: number; posture_score: number; anchor_score: number; release_score: number;
+          grouping_score: number; consistency_score: number; discipline_score: number;
+          commitment_score: number; development_score: number; overall_score: number;
+          coach_comment: string | null; merit_points: number; status: string;
+          coach_id: string | null; created_at: string;
+        }
+        Insert: {
+          id?: string; camp_id: string; participant_id: string; assessment_date?: string;
+          stance_score: number; posture_score: number; anchor_score: number; release_score: number;
+          grouping_score: number; consistency_score: number; discipline_score: number;
+          commitment_score: number; development_score: number; coach_comment?: string | null;
+          merit_points?: number; status?: string; coach_id?: string | null; created_at?: string;
+        }
+        Update: {
+          assessment_date?: string; stance_score?: number; posture_score?: number; anchor_score?: number;
+          release_score?: number; grouping_score?: number; consistency_score?: number;
+          discipline_score?: number; commitment_score?: number; development_score?: number;
+          coach_comment?: string | null; merit_points?: number; status?: string; coach_id?: string | null;
+        }
+        Relationships: [
+          { foreignKeyName: "coach_assessment_camp_participant_fk"; columns: ["camp_id","participant_id"]; isOneToOne: false; referencedRelation: "camp_participants"; referencedColumns: ["camp_id","participant_id"] },
+          { foreignKeyName: "participant_coach_assessments_camp_id_fkey"; columns: ["camp_id"]; isOneToOne: false; referencedRelation: "camps"; referencedColumns: ["id"] },
+          { foreignKeyName: "participant_coach_assessments_coach_id_fkey"; columns: ["coach_id"]; isOneToOne: false; referencedRelation: "profiles"; referencedColumns: ["id"] }
+        ]
+      }
       participant_jogging_records: {
         Row: {
           id: string
