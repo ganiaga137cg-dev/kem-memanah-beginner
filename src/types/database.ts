@@ -412,6 +412,78 @@ export type Database = {
           },
         ]
       }
+      er_match_ends: {
+        Row: {
+          arrow_scores_a: Json
+          arrow_scores_b: Json
+          created_at: string
+          created_by: string | null
+          end_number: number
+          id: string
+          is_shoot_off: boolean
+          match_id: string
+          set_points_a: number
+          set_points_b: number
+          shoot_off_distance_a_mm: number | null
+          shoot_off_distance_b_mm: number | null
+          total_score_a: number
+          total_score_b: number
+          updated_at: string
+          winner_side: string
+        }
+        Insert: {
+          arrow_scores_a: Json
+          arrow_scores_b: Json
+          created_at?: string
+          created_by?: string | null
+          end_number: number
+          id?: string
+          is_shoot_off?: boolean
+          match_id: string
+          set_points_a?: number
+          set_points_b?: number
+          shoot_off_distance_a_mm?: number | null
+          shoot_off_distance_b_mm?: number | null
+          total_score_a?: number
+          total_score_b?: number
+          updated_at?: string
+          winner_side?: string
+        }
+        Update: {
+          arrow_scores_a?: Json
+          arrow_scores_b?: Json
+          created_at?: string
+          created_by?: string | null
+          end_number?: number
+          id?: string
+          is_shoot_off?: boolean
+          match_id?: string
+          set_points_a?: number
+          set_points_b?: number
+          shoot_off_distance_a_mm?: number | null
+          shoot_off_distance_b_mm?: number | null
+          total_score_a?: number
+          total_score_b?: number
+          updated_at?: string
+          winner_side?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "er_match_ends_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "er_match_ends_match_id_fkey"
+            columns: ["match_id"]
+            isOneToOne: false
+            referencedRelation: "er_matches"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       participant_daily_arrow_counts: {
         Row: {
           camp_id: string
