@@ -71,7 +71,6 @@ export default function AthletePerformance({ camps, participants, memberships, d
   const attendanceRate=attendance.length?(present+late)/attendance.length*100:0;
   const wins=matches.filter(m=>m.winner_participant_id===participantId).length;
   const meritTotal=merits.reduce((sum,r)=>sum+r.points,0);
-  const bestJogging=[...jogging].sort((a,b)=>a.pace_seconds_per_km-b.pace_seconds_per_km)[0];
   const bestAssessment=assessments.length?assessments.reduce((a,b)=>a.overall_score>b.overall_score?a:b):null;
   return <section className="attendance-panel athlete-performance">
     <div className="section-heading section-heading-top"><div><div className="eyebrow">DASHBOARD INDIVIDU ATLET</div><h2>Profil prestasi menyeluruh</h2></div><button className="secondary-button" type="button" disabled={loading||!participantId} onClick={()=>setRefreshKey(k=>k+1)}>Muat semula</button></div>
