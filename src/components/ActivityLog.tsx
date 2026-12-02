@@ -59,7 +59,6 @@ function fieldLabel(value: string) {
     total_arrows: "jumlah anak panah",
     distance_km: "jarak jogging",
     duration_seconds: "tempoh jogging",
-    status: "status",
     arrow_scores: "skor anak panah",
     total_score: "jumlah skor",
     distance_m: "jarak",
