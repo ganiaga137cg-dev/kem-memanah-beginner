@@ -18,7 +18,9 @@ const SHORT_SCORE_NAMES = [
  * Shortens registered participant names for score-entry screens only.
  * The original full name remains unchanged in the database and records.
  */
-export function scoreDisplayName(fullName: string): string {
+export function scoreDisplayName(fullName: string, nickname?: string | null): string {
+  const savedNickname = nickname?.trim();
+  if (savedNickname) return savedNickname;
   const normalized = fullName
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
