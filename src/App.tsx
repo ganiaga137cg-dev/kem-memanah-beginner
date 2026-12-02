@@ -9,6 +9,7 @@ import EliminationRound from "./components/EliminationRound";
 import RankingBoard from "./components/RankingBoard";
 import ReportsAnalytics from "./components/ReportsAnalytics";
 import Announcements from "./components/Announcements";
+import Settings from "./components/Settings";
 
 type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "ranking" | "reports" | "announcements" | "settings";
 
@@ -31,7 +32,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
   ] },
   { label: "SISTEM", items: [
     { page: "announcements", label: "Pengumuman", icon: "◉", available: true },
-    { page: "settings", label: "Tetapan", icon: "⚙", available: false },
+    { page: "settings", label: "Tetapan", icon: "⚙", available: true },
   ] },
 ];
 
@@ -1032,16 +1033,11 @@ function App() {
           <Announcements camps={camps} defaultCampId={selectedCampId} />
         )}
 
-        {(["settings"] as Page[]).includes(page) && (
-          <section className="module-placeholder">
-            <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "elimination" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : page === "arrows" ? "➶" : page === "program" ? "◷" : page === "announcements" ? "◉" : "⚙"}</div>
-            <span className="eyebrow">MODUL DALAM PERANCANGAN</span>
-            <h2>{pageTitles[page]}</h2>
-            <p>{pageDescriptions[page]}</p>
-            <span className="placeholder-status">Modul ini akan dibuka dalam fasa pembangunan seterusnya.</span>
-            <button className="secondary-button" type="button" onClick={() => setPage("dashboard")}>Kembali ke papan pemuka</button>
-          </section>
+        {page === "settings" && session?.user && (
+          <Settings user={session.user} accessEnabled={accessAllowed === true} />
         )}
+
+
 
         {qrCard && (
           <div className="qr-modal-backdrop" role="dialog" aria-modal="true" aria-label="Kad QR peserta">
