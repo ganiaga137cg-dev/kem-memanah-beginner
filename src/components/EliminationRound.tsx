@@ -78,7 +78,8 @@ function matchOrder(a: ERMatch, b: ERMatch) {
 
 function getWinnerLabel(match: ERMatch, byId: Map<string, ParticipantOption>) {
   if (!match.winner_participant_id) return "";
-  return byId.get(match.winner_participant_id)?.full_name ?? "Pemenang";
+  const winner = byId.get(match.winner_participant_id);
+  return winner ? scoreDisplayName(winner.full_name, winner.nickname) : "Pemenang";
 }
 
 function stageGroupLabel(stage: string) {
@@ -550,7 +551,7 @@ async function loadMatches() {
             <tbody>{rankingRows.map((item) => (
               <tr key={item.participant.id} className={item.rank !== null && item.rank <= 3 ? `er-rank-top er-rank-${item.rank}` : ""}>
                 <td data-label="Kedudukan"><span className="er-rank-medal">{item.rank === 1 ? "🥇" : item.rank === 2 ? "🥈" : item.rank === 3 ? "🥉" : item.rank === null ? "—" : item.rank}</span></td>
-                <td data-label="Atlet"><div className="er-rank-person"><span>{item.participant.full_name.slice(0,1).toUpperCase()}</span><div><strong>{item.participant.full_name}</strong><small>{item.participant.participant_code}</small></div></div></td>
+                <td data-label="Atlet"><div className="er-rank-person"><span>{scoreDisplayName(item.participant.full_name, item.participant.nickname).slice(0,1).toUpperCase()}</span><div><strong>{scoreDisplayName(item.participant.full_name, item.participant.nickname)}</strong><small>{item.participant.full_name}</small><small>{item.participant.participant_code}</small></div></div></td>
                 <td data-label="Main">{item.played}</td><td data-label="Menang"><strong className="er-wins-count">{item.wins}</strong></td><td data-label="Kalah">{item.losses}</td>
                 <td data-label="Win rate">{item.played ? `${item.winRate.toFixed(1)}%` : "—"}</td><td data-label="Mata set">{item.setPoints}</td>
               </tr>
@@ -616,8 +617,8 @@ async function loadMatches() {
           <div className="er-ranking-preview-list">
             {rankingRows.slice(0,5).map((item) => <div className="er-ranking-preview-row" key={item.participant.id}>
               <span className="er-preview-rank">{item.rank === 1 ? "🥇" : item.rank === 2 ? "🥈" : item.rank === 3 ? "🥉" : item.rank ?? "—"}</span>
-              <span className="er-preview-avatar">{item.participant.full_name.slice(0,1).toUpperCase()}</span>
-              <strong>{item.participant.full_name}</strong><b>{item.wins} <small>W</small></b>
+              <span className="er-preview-avatar">{scoreDisplayName(item.participant.full_name, item.participant.nickname).slice(0,1).toUpperCase()}</span>
+              <span className="er-preview-person"><strong>{scoreDisplayName(item.participant.full_name, item.participant.nickname)}</strong><small>{item.participant.full_name}</small></span><b>{item.wins} <small>W</small></b>
             </div>)}
             {!rankingRows.length && <p className="muted-copy">Daftar atlet aktif untuk memulakan ranking ER.</p>}
           </div>
@@ -630,9 +631,9 @@ async function loadMatches() {
             const a = participantById.get(activeMatch.participant_a_id);
             const b = activeMatch.participant_b_id ? participantById.get(activeMatch.participant_b_id) : null;
             return <div className="er-versus-card">
-              <div className="er-versus-player"><span>{a?.full_name.slice(0,1).toUpperCase() ?? "A"}</span><strong>{a?.full_name ?? "Pemanah A"}</strong></div>
+              <div className="er-versus-player"><span>{scoreDisplayName(a?.full_name ?? "Pemanah A", a?.nickname).slice(0,1).toUpperCase()}</span><strong>{scoreDisplayName(a?.full_name ?? "Pemanah A", a?.nickname)}</strong>{a?.nickname && <small>{a.full_name}</small>}</div>
               <b className="er-versus-text">VS</b>
-              <div className="er-versus-player"><span>{b?.full_name.slice(0,1).toUpperCase() ?? "B"}</span><strong>{b?.full_name ?? "Pemanah B"}</strong></div>
+              <div className="er-versus-player"><span>{scoreDisplayName(b?.full_name ?? "Pemanah B", b?.nickname).slice(0,1).toUpperCase()}</span><strong>{scoreDisplayName(b?.full_name ?? "Pemanah B", b?.nickname)}</strong>{b?.nickname && <small>{b.full_name}</small>}</div>
               <div className="er-versus-meta"><span>{stageGroupLabel(activeMatch.stage_name)}</span><span>Set {activeMatch.score_a ?? 0} – {activeMatch.score_b ?? 0}</span><span>{STATUS_LABELS[activeMatch.status]}</span></div>
             </div>;
           })() : <p className="muted-copy">Jana jadual Round Robin untuk melihat perlawanan pertama.</p>}
@@ -671,7 +672,7 @@ async function loadMatches() {
                         <span className={`elimination-status elimination-status-${match.status}`}>{STATUS_LABELS[match.status]}</span>
                       </div>
                       <div className={`elimination-player ${match.winner_participant_id === match.participant_a_id ? "elimination-winner" : ""}`}>
-                        <div><small>A</small><strong>{playerA?.full_name ?? "Pemanah tidak ditemui"}</strong><em>{playerA?.participant_code ?? ""}</em></div>
+                        <div><small>A</small><strong>{scoreDisplayName(playerA?.full_name ?? "Pemanah tidak ditemui", playerA?.nickname)}</strong>{playerA?.nickname && <em>{playerA.full_name}</em>}<em>{playerA?.participant_code ?? ""}</em></div>
                         <b>{match.status === "walkover" ? "WO" : scoreA}</b>
                       </div>
                       <div className={`elimination-player ${match.winner_participant_id && match.winner_participant_id === match.participant_b_id ? "elimination-winner" : ""}`}>
