@@ -678,8 +678,8 @@ async function loadMatches() {
                       <div className={`elimination-player ${match.winner_participant_id && match.winner_participant_id === match.participant_b_id ? "elimination-winner" : ""}`}>
                         <div>
                           <small>B</small>
-                          <strong>{playerB?.full_name ?? (match.participant_b_id ? "Pemanah tidak ditemui" : "BYE / Tiada lawan")}</strong>
-                          <em>{playerB?.participant_code ?? ""}</em>
+                          <strong>{match.participant_b_id ? scoreDisplayName(playerB?.full_name ?? "Pemanah tidak ditemui", playerB?.nickname) : "BYE / Tiada lawan"}</strong>
+                          {playerB?.nickname && <em>{playerB.full_name}</em>}<em>{playerB?.participant_code ?? ""}</em>
                         </div>
                         <b>{match.participant_b_id ? scoreB : "—"}</b>
                       </div>
