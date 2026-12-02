@@ -27,12 +27,38 @@ type ArrowCountRecord = {
   submitted_at: string;
   reviewed_at: string | null;
 };
+type ScoreEndRecord = {
+  id: string; session_id: string; distance_m: number; set_number: number; end_number: number;
+  arrow_scores: number[]; total_score: number; verified_at: string | null; updated_at: string;
+};
+type ERMatchRecord = {
+  id: string; camp_id: string; stage_name: string; match_number: number;
+  participant_a_id: string; participant_b_id: string | null; score_a: number | null; score_b: number | null;
+  winner_participant_id: string | null; scheduled_at: string | null; venue: string | null;
+  status: "scheduled" | "in_progress" | "completed" | "walkover" | "cancelled"; notes: string | null;
+};
+type ERMatchEndRecord = {
+  id: string; match_id: string; end_number: number; is_shoot_off: boolean;
+  arrow_scores_a: number[]; arrow_scores_b: number[]; total_score_a: number; total_score_b: number;
+  set_points_a: number; set_points_b: number; shoot_off_distance_a_mm: number | null;
+  shoot_off_distance_b_mm: number | null; winner_side: "a" | "b" | "tie" | "pending";
+};
+type ERSubmissionRecord = {
+  id: string; match_id: string; participant_id: string; end_number: number; is_shoot_off: boolean;
+  arrow_scores: number[]; shoot_off_distance_mm: number | null; submitted_at: string;
+};
+type EROpponent = { id: string; full_name: string; participant_code: string };
 type LookupResponse = {
-  participant: { full_name: string; photo_url: string | null };
-  camp: { camp_name: string; start_date: string; end_date: string | null; location: string | null };
+  participant: { id: string; full_name: string; photo_url: string | null };
+  camp: { id: string; camp_name: string; start_date: string; end_date: string | null; location: string | null };
   sessions: PublicSession[];
   program: PublicProgramItem[];
   arrow_counts: ArrowCountRecord[];
+  scoring_ends: ScoreEndRecord[];
+  er_matches: ERMatchRecord[];
+  er_match_ends: ERMatchEndRecord[];
+  er_submissions: ERSubmissionRecord[];
+  er_opponents: EROpponent[];
   merit_points: number;
   arrow_rule: { daily_arrow_target: number; arrows_target_points: number; arrows_below_points: number };
 };
@@ -105,6 +131,12 @@ export default function PublicAttendance({ token }: { token: string }) {
   const [arrowBusy, setArrowBusy] = useState(false);
   const [arrowValue, setArrowValue] = useState("");
   const [arrowNote, setArrowNote] = useState("");
+  const [scoreSessionId, setScoreSessionId] = useState("");
+  const [scoreDistance, setScoreDistance] = useState(70);
+  const [scoreDrafts, setScoreDrafts] = useState<Record<string, string[]>>({});
+  const [scoreBusyKey, setScoreBusyKey] = useState("");
+  const [erDrafts, setErDrafts] = useState<Record<string, { arrows: string[]; distance: string }>>({});
+  const [erBusyMatchId, setErBusyMatchId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [activeTab, setActiveTab] = useState<"utama" | "jadual" | "kehadiran" | "anakpanah" | "profil" | "skor" | "er" | "ranking">("utama");
@@ -122,6 +154,8 @@ export default function PublicAttendance({ token }: { token: string }) {
       setError(requestError ? await readFunctionError(requestError) : "Rekod peserta tidak dapat dimuatkan.");
     } else {
       setData(result);
+      setScoreSessionId((current) => current && result.sessions.some((item) => item.id === current)
+        ? current : result.sessions[0]?.id ?? "");
       const today = new Intl.DateTimeFormat("en-CA", {
         timeZone: "Asia/Kuala_Lumpur", year: "numeric", month: "2-digit", day: "2-digit",
       }).format(new Date());
@@ -219,6 +253,136 @@ export default function PublicAttendance({ token }: { token: string }) {
       setError(submitError instanceof Error ? submitError.message : "Ralat semasa menghantar kiraan anak panah.");
     } finally {
       setArrowBusy(false);
+    }
+  }
+
+  function scoreKey(setNumber: number, endNumber: number) {
+    return `${scoreSessionId}:${scoreDistance}:${setNumber}:${endNumber}`;
+  }
+
+  function scoreValues(setNumber: number, endNumber: number) {
+    const saved = data?.scoring_ends.find((item) =>
+      item.session_id === scoreSessionId && item.distance_m === scoreDistance &&
+      item.set_number === setNumber && item.end_number === endNumber
+    );
+    return scoreDrafts[scoreKey(setNumber, endNumber)] ??
+      (saved ? saved.arrow_scores.map(String) : ["", "", "", "", "", ""]);
+  }
+
+  async function submitScoreEnd(setNumber: number, endNumber: number) {
+    if (!client || scoreBusyKey) return;
+    const key = scoreKey(setNumber, endNumber);
+    const values = scoreValues(setNumber, endNumber);
+    const scores = values.map((value) => value.trim() === "" ? Number.NaN : Number(value));
+    if (scores.length !== 6 || !scores.every((value) => Number.isInteger(value) && value >= 0 && value <= 10)) {
+      setError(`Set ${setNumber}, End ${endNumber}: lengkapkan keenam-enam skor (0 hingga 10).`);
+      return;
+    }
+    const saved = data?.scoring_ends.find((item) =>
+      item.session_id === scoreSessionId && item.distance_m === scoreDistance &&
+      item.set_number === setNumber && item.end_number === endNumber
+    );
+    if (saved?.verified_at) {
+      setError("End ini telah disahkan jurulatih dan dikunci.");
+      return;
+    }
+    setScoreBusyKey(key);
+    setError("");
+    setNotice("");
+    const { data: result, error: requestError } = await client.functions.invoke<{ submitted: boolean; record: ScoreEndRecord }>(
+      "public-camp-attendance",
+      { body: {
+        action: "score_submit", token, session_id: scoreSessionId, distance_m: scoreDistance,
+        set_number: setNumber, end_number: endNumber, arrow_scores: scores,
+      } },
+    );
+    setScoreBusyKey("");
+    if (requestError || !result?.record) {
+      setError(requestError ? await readFunctionError(requestError) : "Skor tidak berjaya disimpan.");
+      return;
+    }
+    setData((current) => {
+      if (!current) return current;
+      const remaining = current.scoring_ends.filter((item) =>
+        !(item.session_id === scoreSessionId && item.distance_m === scoreDistance &&
+          item.set_number === setNumber && item.end_number === endNumber)
+      );
+      return { ...current, scoring_ends: [...remaining, result.record] };
+    });
+    setNotice(`Set ${setNumber}, End ${endNumber} berjaya disimpan. Jurulatih boleh menyemak dan mengesahkan skor ini.`);
+  }
+
+  function erNextEnd(match: ERMatchRecord) {
+    if (match.status !== "in_progress" || !match.participant_b_id) return null;
+    const history = (data?.er_match_ends ?? [])
+      .filter((item) => item.match_id === match.id)
+      .sort((a, b) => a.end_number - b.end_number);
+    const normalEnds = history.filter((item) => !item.is_shoot_off);
+    const shootOffEnds = history.filter((item) => item.is_shoot_off);
+    if (normalEnds.length < 5) return { endNumber: normalEnds.length + 1, isShootOff: false };
+    if ((match.score_a ?? 0) === 5 && (match.score_b ?? 0) === 5) {
+      const lastShootOff = shootOffEnds[shootOffEnds.length - 1];
+      if (!lastShootOff || lastShootOff.winner_side === "pending") {
+        return { endNumber: 6 + shootOffEnds.length, isShootOff: true };
+      }
+    }
+    return null;
+  }
+
+  function erDraftKey(matchId: string, endNumber: number) {
+    return `${matchId}:${endNumber}`;
+  }
+
+  async function submitERScore(match: ERMatchRecord, nextEnd: { endNumber: number; isShootOff: boolean }) {
+    if (!client || erBusyMatchId) return;
+    const key = erDraftKey(match.id, nextEnd.endNumber);
+    const ownSaved = data?.er_submissions.find((item) =>
+      item.match_id === match.id && item.end_number === nextEnd.endNumber
+    );
+    const draft = erDrafts[key] ?? {
+      arrows: ownSaved ? ownSaved.arrow_scores.map(String) : Array(nextEnd.isShootOff ? 1 : 3).fill(""),
+      distance: ownSaved?.shoot_off_distance_mm === null || ownSaved?.shoot_off_distance_mm === undefined
+        ? "" : String(ownSaved.shoot_off_distance_mm),
+    };
+    const scores = draft.arrows.map((value) => value.trim() === "" ? Number.NaN : Number(value));
+    const expectedCount = nextEnd.isShootOff ? 1 : 3;
+    if (scores.length !== expectedCount ||
+        !scores.every((value) => Number.isInteger(value) && value >= 0 && value <= 10)) {
+      setError(nextEnd.isShootOff
+        ? "Masukkan satu skor shoot-off yang sah (0 hingga 10)."
+        : "Lengkapkan ketiga-tiga skor anak panah (0 hingga 10).");
+      return;
+    }
+    const distance = draft.distance.trim() === "" ? null : Number(draft.distance);
+    if (distance !== null && (!Number.isFinite(distance) || distance < 0)) {
+      setError("Jarak ke pusat sasaran mesti nombor positif dalam mm.");
+      return;
+    }
+    setErBusyMatchId(match.id);
+    setError("");
+    setNotice("");
+    const { data: result, error: requestError } = await client.functions.invoke<{
+      submitted: boolean; waiting_for_opponent?: boolean; needs_shoot_off_distance?: boolean;
+      message?: string; end?: ERMatchEndRecord | null;
+    }>("public-camp-attendance", {
+      body: {
+        action: "er_submit", token, match_id: match.id, end_number: nextEnd.endNumber,
+        is_shoot_off: nextEnd.isShootOff, arrow_scores: scores,
+        shoot_off_distance_mm: distance,
+      },
+    });
+    setErBusyMatchId("");
+    if (requestError || !result?.submitted) {
+      setError(requestError ? await readFunctionError(requestError) : "Skor Elimination Round tidak berjaya dihantar.");
+      return;
+    }
+    await loadRecords();
+    if (result.needs_shoot_off_distance) {
+      setNotice(result.message ?? "Skor shoot-off seri. Masukkan jarak ke pusat sasaran dalam mm.");
+    } else if (result.waiting_for_opponent) {
+      setNotice("Skor anda telah direkodkan. Menunggu pemanah lawan menghantar skor bagi end ini.");
+    } else {
+      setNotice(`Skor kedua-dua pemanah untuk ${nextEnd.isShootOff ? "shoot-off" : "End " + nextEnd.endNumber} telah diterima. Keputusan dikira secara automatik.`);
     }
   }
 
@@ -484,12 +648,170 @@ export default function PublicAttendance({ token }: { token: string }) {
         <span className="participant-module-note">Format JPEG, PNG atau WebP · Maksimum 5 MB. Gambar disimpan dalam storan peribadi dan pautan paparannya mempunyai tempoh sah terhad.</span>
       </section>
     )}
-    {(["skor", "er", "ranking"] as const).includes(activeTab as "skor" | "er" | "ranking") && (
+    {activeTab === "skor" && (
+      <section className="participant-coming-panel participant-score-panel">
+        <div className="public-score-heading">
+          <div><span className="eyebrow">SCORECARD PESERTA</span><h3>Rekod skor latihan</h3></div>
+          <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
+        </div>
+        <p>Masukkan skor enam anak panah bagi setiap end. Jumlah end dan set dikira secara automatik. Skor akan dikunci selepas disahkan jurulatih.</p>
+        <div className="public-score-filters">
+          <label>Sesi latihan
+            <select value={scoreSessionId} onChange={(event) => setScoreSessionId(event.target.value)}>
+              <option value="">Pilih sesi latihan</option>
+              {data.sessions.map((item) => <option key={item.id} value={item.id}>{formatDate(item.session_date)} · {item.session_title}</option>)}
+            </select>
+          </label>
+          <label>Jarak
+            <select value={scoreDistance} onChange={(event) => setScoreDistance(Number(event.target.value))}>
+              {[70, 60, 50, 40, 30].map((distance) => <option key={distance} value={distance}>{distance} meter</option>)}
+            </select>
+          </label>
+        </div>
+        {!scoreSessionId ? <p className="participant-module-note">Tiada sesi latihan tersedia untuk kem ini.</p> : (
+          <>
+            <div className="public-score-total-grid">
+              {[1, 2, 3, 4].map((setNumber) => {
+                const completed = [1, 2, 3, 4, 5, 6].map((endNumber) =>
+                  data.scoring_ends.find((item) =>
+                    item.session_id === scoreSessionId && item.distance_m === scoreDistance &&
+                    item.set_number === setNumber && item.end_number === endNumber
+                  )
+                ).filter((item) => Boolean(item));
+                const total = completed.reduce((sum, item) => sum + Number(item?.total_score ?? 0), 0);
+                return <article key={setNumber}><span>SET {setNumber}</span><strong>{total}</strong><small>{completed.length}/6 end direkodkan</small></article>;
+              })}
+              <article className="public-score-total-overall">
+                <span>JUMLAH KESELURUHAN</span>
+                <strong>{data.scoring_ends.filter((item) => item.session_id === scoreSessionId && item.distance_m === scoreDistance).reduce((sum, item) => sum + Number(item.total_score ?? 0), 0)}</strong>
+                <small>{scoreDistance} meter</small>
+              </article>
+            </div>
+            <div className="public-score-table-wrap">
+              <table className="public-score-table">
+                <thead><tr><th>SET</th><th>END</th>{[1, 2, 3, 4, 5, 6].map((index) => <th key={index}>A{index}</th>)}<th>JUMLAH</th><th>STATUS</th><th></th></tr></thead>
+                <tbody>
+                  {[1, 2, 3, 4].flatMap((setNumber) => [1, 2, 3, 4, 5, 6].map((endNumber) => {
+                    const saved = data.scoring_ends.find((item) =>
+                      item.session_id === scoreSessionId && item.distance_m === scoreDistance &&
+                      item.set_number === setNumber && item.end_number === endNumber
+                    );
+                    const values = scoreValues(setNumber, endNumber);
+                    const complete = values.length === 6 && values.every((value) =>
+                      value.trim() !== "" && Number.isInteger(Number(value)) && Number(value) >= 0 && Number(value) <= 10
+                    );
+                    const total = complete ? values.reduce((sum, value) => sum + Number(value), 0) : null;
+                    const key = scoreKey(setNumber, endNumber);
+                    return <tr key={key} className={saved?.verified_at ? "public-score-verified" : ""}>
+                      <td><strong>{setNumber}</strong></td><td>{endNumber}</td>
+                      {values.map((value, index) => <td key={index}><input
+                        aria-label={`Set ${setNumber}, End ${endNumber}, Anak panah ${index + 1}`}
+                        type="number" min="0" max="10" step="1" inputMode="numeric"
+                        value={value} placeholder="–"
+                        disabled={Boolean(saved?.verified_at) || scoreBusyKey === key}
+                        onChange={(event) => setScoreDrafts((current) => ({ ...current, [key]: values.map((item, i) => i === index ? event.target.value : item) }))}
+                      /></td>)}
+                      <td><strong>{total ?? saved?.total_score ?? "—"}</strong></td>
+                      <td>{saved?.verified_at ? <span className="public-score-status verified">Disahkan</span> : saved ? <span className="public-score-status pending">Menunggu semakan</span> : <span className="public-score-status empty">Belum direkodkan</span>}</td>
+                      <td><button type="button" className="public-score-save" disabled={Boolean(saved?.verified_at) || scoreBusyKey === key || !complete}
+                        onClick={() => void submitScoreEnd(setNumber, endNumber)}>
+                        {scoreBusyKey === key ? "Simpan…" : saved ? "Kemas kini" : "Simpan"}
+                      </button></td>
+                    </tr>;
+                  }))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </section>
+    )}
+    {activeTab === "er" && (
+      <section className="participant-coming-panel participant-er-panel">
+        <div className="public-score-heading">
+          <div><span className="eyebrow">ELIMINATION ROUND</span><h3>Perlawanan saya</h3></div>
+          <button className="public-refresh" type="button" onClick={() => { setLoading(true); void loadRecords(); }}>Muat semula</button>
+        </div>
+        <p>Masukkan skor anak panah sendiri sahaja. Skor Pemanah A dan B akan digabungkan selepas kedua-dua pihak menghantar rekod. Mata set dan pemenang dikira secara automatik.</p>
+        {data.er_matches.length === 0 ? <p className="participant-module-note">Belum ada perlawanan didaftarkan untuk anda.</p> : (
+          <div className="public-er-match-list">
+            {data.er_matches.map((match) => {
+              const isA = match.participant_a_id === data.participant.id;
+              const side = isA ? "A" : "B";
+              const opponentId = isA ? match.participant_b_id : match.participant_a_id;
+              const opponent = data.er_opponents.find((item) => item.id === opponentId);
+              const history = data.er_match_ends.filter((item) => item.match_id === match.id).sort((a, b) => a.end_number - b.end_number);
+              const next = erNextEnd(match);
+              const ownSaved = next ? data.er_submissions.find((item) => item.match_id === match.id && item.end_number === next.endNumber) : undefined;
+              const key = next ? erDraftKey(match.id, next.endNumber) : "";
+              const draft = next ? erDrafts[key] ?? {
+                arrows: ownSaved ? ownSaved.arrow_scores.map(String) : Array(next.isShootOff ? 1 : 3).fill(""),
+                distance: ownSaved?.shoot_off_distance_mm === null || ownSaved?.shoot_off_distance_mm === undefined ? "" : String(ownSaved.shoot_off_distance_mm),
+              } : null;
+              const ownTotal = draft ? draft.arrows.reduce((sum, value) => sum + (value.trim() === "" ? 0 : Number(value)), 0) : 0;
+              const winnerName = match.winner_participant_id === data.participant.id ? data.participant.full_name :
+                match.winner_participant_id ? opponent?.full_name ?? "Pemenang" : "";
+              return <article className="public-er-match-card" key={match.id}>
+                <header><div><span className="eyebrow">{match.stage_name}</span><h4>Perlawanan {match.match_number}</h4></div>
+                  <span className={`public-er-status public-er-status-${match.status}`}>{match.status === "in_progress" ? "Sedang berlangsung" : match.status === "completed" ? "Selesai" : match.status === "walkover" ? "Walkover" : match.status === "cancelled" ? "Dibatalkan" : "Dijadualkan"}</span>
+                </header>
+                <div className="public-er-score-line">
+                  <div className={match.winner_participant_id === match.participant_a_id ? "winner" : ""}><span>A · {isA ? data.participant.full_name : opponent?.full_name ?? "Pemanah A"}</span><strong>{match.score_a ?? 0}</strong></div>
+                  <b>—</b>
+                  <div className={match.winner_participant_id === match.participant_b_id ? "winner" : ""}><span>B · {!isA ? data.participant.full_name : opponent?.full_name ?? "Pemanah B"}</span><strong>{match.score_b ?? 0}</strong></div>
+                </div>
+                <small className="public-er-score-caption">MATA SET · keputusan setiap end: 2 / 1 / 0</small>
+                {winnerName && <p className="public-er-winner">Pemenang: <strong>{winnerName}</strong></p>}
+                {history.length > 0 && <div className="public-er-history">
+                  <strong>Butiran setiap end</strong>
+                  {history.map((end) => <div className="public-er-history-row" key={end.id}>
+                    <div className="public-er-history-heading">
+                      <strong>{end.is_shoot_off ? `Shoot-off ${end.end_number - 5}` : `End ${end.end_number}`}</strong>
+                      <span>{end.total_score_a} – {end.total_score_b}</span>
+                      <small>{end.is_shoot_off ? end.winner_side === "a" ? "A menang" : end.winner_side === "b" ? "B menang" : "Seri" : `Mata set +${end.set_points_a} : +${end.set_points_b}`}</small>
+                    </div>
+                    <div className="public-er-arrow-detail"><span>A: {end.arrow_scores_a.join(" · ")} = <strong>{end.total_score_a}</strong></span><span>B: {end.arrow_scores_b.join(" · ")} = <strong>{end.total_score_b}</strong></span></div>
+                    {end.is_shoot_off && (end.shoot_off_distance_a_mm !== null || end.shoot_off_distance_b_mm !== null) &&
+                      <small className="public-er-distance-detail">Jarak ke pusat: A {end.shoot_off_distance_a_mm ?? "—"} mm · B {end.shoot_off_distance_b_mm ?? "—"} mm</small>}
+                  </div>)}
+                </div>}
+                {next && draft && <div className="public-er-entry">
+                  <div className="public-er-entry-title"><strong>{next.isShootOff ? `SHOOT-OFF ${next.endNumber - 5}` : `END ${next.endNumber}`}</strong><span>{next.isShootOff ? "1 anak panah" : "3 anak panah"}</span></div>
+                  <p>Masukkan skor Pemanah {side} ({data.participant.full_name})</p>
+                  <div className="public-er-arrow-inputs">
+                    {draft.arrows.map((value, index) => <label key={index}>A{index + 1}
+                      <input type="number" min="0" max="10" step="1" inputMode="numeric" value={value} placeholder="0–10"
+                        disabled={erBusyMatchId === match.id}
+                        onChange={(event) => setErDrafts((current) => ({ ...current, [key]: { ...draft, arrows: draft.arrows.map((item, i) => i === index ? event.target.value : item) } }))} />
+                    </label>)}
+                  </div>
+                  {next.isShootOff && <label className="public-er-distance-input">Jarak ke pusat sasaran (mm) <span>Isi jika skor sama</span>
+                    <input type="number" min="0" step="0.1" inputMode="decimal" value={draft.distance} placeholder="Contoh: 12.5"
+                      disabled={erBusyMatchId === match.id}
+                      onChange={(event) => setErDrafts((current) => ({ ...current, [key]: { ...draft, distance: event.target.value } }))} />
+                  </label>}
+                  {ownSaved && <small className="public-er-pending-note">Skor anda telah dihantar untuk end ini. Anda masih boleh mengemas kini sehingga keputusan end dimuktamadkan.</small>}
+                  <div className="public-er-entry-total"><span>Jumlah skor anda</span><strong>{ownTotal}</strong></div>
+                  <button type="button" className="public-score-save public-er-submit" disabled={erBusyMatchId === match.id}
+                    onClick={() => void submitERScore(match, next)}>
+                    {erBusyMatchId === match.id ? "Menghantar…" : ownSaved ? "Kemas kini skor saya" : "Hantar skor saya"}
+                  </button>
+                </div>}
+                {!next && match.status === "scheduled" && <p className="participant-module-note">Menunggu jurulatih memulakan perlawanan sebelum skor boleh dihantar.</p>}
+                {!next && (match.status === "completed" || match.status === "walkover") && <p className="participant-module-note">Perlawanan telah selesai. Semak butiran setiap end di atas.</p>}
+                {match.venue && <small className="public-er-venue">Lokasi: {match.venue}</small>}
+              </article>;
+            })}
+          </div>
+        )}
+      </section>
+    )}
+    {activeTab === "ranking" && (
       <section className="participant-coming-panel">
-        <span className="eyebrow">{activeTab === "skor" ? "SKOR MEMANAH" : activeTab === "er" ? "ELIMINATION ROUND" : "RANKING KESELURUHAN"}</span>
-        <h3>{activeTab === "skor" ? "Rekod skor latihan" : activeTab === "er" ? "Perlawanan dan keputusan" : "Kedudukan peserta"}</h3>
-        <p>{activeTab === "skor" ? "Skor setiap jarak, set, end dan anak panah akan direkodkan di sini." : activeTab === "er" ? "Carta perlawanan, lawan, keputusan dan pemenang akan dipaparkan di sini." : "Ranking akan menggabungkan prestasi dan mata merit berdasarkan peraturan kem."}</p>
-        <span className="participant-module-note">Modul ini akan diaktifkan selepas format pertandingan ditetapkan.</span>
+        <span className="eyebrow">RANKING KESELURUHAN</span>
+        <h3>Kedudukan peserta</h3>
+        <p>Ranking akan menggabungkan prestasi dan mata merit berdasarkan peraturan kem.</p>
+        <span className="participant-module-note">Modul ranking akan dibuka dalam fasa pembangunan seterusnya.</span>
       </section>
     )}
     {notice && <div className="public-notice public-notice-success">{notice}</div>}
