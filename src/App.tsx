@@ -5,6 +5,7 @@ import { isSupabaseConfigured, supabase } from "./lib/supabase";
 import QRCode from "qrcode";
 import PublicAttendance from "./components/PublicAttendance";
 import ScoringCard from "./components/ScoringCard";
+import EliminationRound from "./components/EliminationRound";
 
 type Page = "dashboard" | "camps" | "program" | "participants" | "attendance" | "arrows" | "scoring" | "elimination" | "ranking" | "reports" | "announcements" | "settings";
 
@@ -19,7 +20,7 @@ const navSections: { label: string; items: { page: Page; label: string; icon: st
     { page: "attendance", label: "Kehadiran", icon: "✓", available: true },
     { page: "arrows", label: "Kiraan Anak Panah", icon: "➶", available: true },
     { page: "scoring", label: "Skor Memanah", icon: "⊙", available: true },
-    { page: "elimination", label: "Elimination Round", icon: "⚔", available: false },
+    { page: "elimination", label: "Elimination Round", icon: "⚔", available: true },
   ] },
   { label: "PRESTASI", items: [
     { page: "ranking", label: "Ranking Keseluruhan", icon: "↗", available: false },
@@ -1007,7 +1008,16 @@ function App() {
           />
         )}
 
-        {(["elimination", "ranking", "reports", "announcements", "settings"] as Page[]).includes(page) && (
+        {page === "elimination" && (
+          <EliminationRound
+            camps={camps}
+            participants={participants}
+            memberships={memberships}
+            defaultCampId={selectedCampId}
+          />
+        )}
+
+        {(["ranking", "reports", "announcements", "settings"] as Page[]).includes(page) && (
           <section className="module-placeholder">
             <div className="placeholder-icon">{page === "scoring" ? "⊙" : page === "elimination" ? "⚔" : page === "ranking" ? "↗" : page === "reports" ? "▤" : page === "arrows" ? "➶" : page === "program" ? "◷" : page === "announcements" ? "◉" : "⚙"}</div>
             <span className="eyebrow">MODUL DALAM PERANCANGAN</span>
