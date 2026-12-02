@@ -699,15 +699,23 @@ with roster as (
   where cp.registration_status = 'active'
 ),
 merit as (
-  select camp_id, participant_id, coalesce(sum(points), 0)::integer as merit_points
+  select camp_id, participant_id,
+    coalesce(sum(points), 0)::integer as merit_points,
+    count(*)::integer as merit_event_count
   from public.participant_merit_ledger
   group by camp_id, participant_id
 ),
 scoring as (
   select se.camp_id, se.participant_id,
-    count(distinct se.id)::integer as verified_end_count,
+    count(*)::integer as verified_end_count,
     coalesce(sum(se.total_score), 0)::integer as verified_score_total,
-    count(*)::integer as verified_arrow_count,
+    coalesce(sum(jsonb_array_length(se.arrow_scores)), 0)::integer as verified_arrow_count
+  from public.scoring_ends se
+  where se.verified_at is not null
+  group by se.camp_id, se.participant_id
+),
+arrow_scoring as (
+  select se.camp_id, se.participant_id,
     coalesce(sum(arrow.value::integer), 0)::integer as verified_arrow_score_sum
   from public.scoring_ends se
   cross join lateral jsonb_array_elements_text(se.arrow_scores) arrow(value)
@@ -736,9 +744,11 @@ er_set_points as (
 base as (
   select r.camp_id, r.participant_id, r.participant_code, r.full_name, r.gender,
     coalesce(me.merit_points, 0) as merit_points,
+    coalesce(me.merit_event_count, 0) as merit_event_count,
     coalesce(sc.verified_end_count, 0) as verified_end_count,
     coalesce(sc.verified_arrow_count, 0) as verified_arrow_count,
     coalesce(sc.verified_score_total, 0) as verified_score_total,
+    coalesce(ars.verified_arrow_score_sum, 0) as verified_arrow_score_sum,
     case when coalesce(sc.verified_arrow_count, 0) > 0
       then round(sc.verified_arrow_score_sum::numeric / sc.verified_arrow_count::numeric, 2)
       else null::numeric end as average_arrow_score,
@@ -751,6 +761,7 @@ base as (
   from roster r
   left join merit me on me.camp_id = r.camp_id and me.participant_id = r.participant_id
   left join scoring sc on sc.camp_id = r.camp_id and sc.participant_id = r.participant_id
+  left join arrow_scoring ars on ars.camp_id = r.camp_id and ars.participant_id = r.participant_id
   left join er_matches em on em.camp_id = r.camp_id and em.participant_id = r.participant_id
   left join er_set_points es on es.camp_id = r.camp_id and es.participant_id = r.participant_id
 ),
@@ -764,11 +775,11 @@ select
   camp_id, participant_id, participant_code, full_name, gender, merit_points,
   verified_end_count, verified_arrow_count, verified_score_total, average_arrow_score,
   er_matches_played, er_wins, er_win_rate, er_set_points,
-  case when merit_points = 0 and verified_arrow_count = 0 and er_matches_played = 0
+  case when merit_event_count = 0 and verified_arrow_count = 0 and er_matches_played = 0
     then null::integer else calculated_rank end as rank_position,
-  case when gender = 'lelaki' and not (merit_points = 0 and verified_arrow_count = 0 and er_matches_played = 0)
+  case when gender = 'lelaki' and not (merit_event_count = 0 and verified_arrow_count = 0 and er_matches_played = 0)
     then category_rank else null::integer end as rank_male,
-  case when gender = 'perempuan' and not (merit_points = 0 and verified_arrow_count = 0 and er_matches_played = 0)
+  case when gender = 'perempuan' and not (merit_event_count = 0 and verified_arrow_count = 0 and er_matches_played = 0)
     then category_rank else null::integer end as rank_female
 from ranked;
 
