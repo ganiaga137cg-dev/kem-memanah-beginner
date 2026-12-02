@@ -208,7 +208,9 @@ export default function EliminationRound({
       }
     }
     const ordered = [...stats.values()].sort((a, b) =>
-      b.wins - a.wins || a.participant.full_name.localeCompare(b.participant.full_name, "ms-MY")
+      Number(b.played > 0) - Number(a.played > 0) ||
+      b.wins - a.wins ||
+      a.participant.full_name.localeCompare(b.participant.full_name, "ms-MY")
     );
     let previousWins = -1;
     let currentRank = 0;
