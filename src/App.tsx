@@ -1043,7 +1043,7 @@ function App() {
         )}
 
         {page === "settings" && session?.user && (
-          <Settings user={session.user} accessEnabled={accessAllowed === true} />
+          <Settings user={session.user} accessEnabled={accessAllowed === true} camps={camps} defaultCampId={selectedCampId} />
         )}
 
 
