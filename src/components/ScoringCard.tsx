@@ -5,7 +5,7 @@ import { scoreDisplayName } from "../lib/participantNames";
 import "./ScoringCard.css";
 
 type CampOption = { id: string; camp_name: string };
-type ParticipantOption = { id: string; full_name: string; participant_code: string };
+type ParticipantOption = { id: string; full_name: string; nickname: string | null; participant_code: string };
 type MembershipOption = { camp_id: string; participant_id: string; registration_status: string };
 type SessionOption = {
   id: string;
@@ -405,7 +405,7 @@ export default function ScoringCard({
           <select value={participantId} onChange={(event) => setParticipantId(event.target.value)} disabled={!roster.length}>
             <option value="">Pilih pemanah</option>
             {roster.map((person) => (
-              <option key={person.id} value={person.id}>{scoreDisplayName(person.full_name)} ({person.participant_code})</option>
+              <option key={person.id} value={person.id}>{scoreDisplayName(person.full_name, person.nickname)} ({person.participant_code})</option>
             ))}
           </select>
         </label>
@@ -421,7 +421,7 @@ export default function ScoringCard({
           <div className="scoring-athlete-banner">
             <div>
               <span className="eyebrow">PEMANAH</span>
-              <strong>{scoreDisplayName(selectedParticipant.full_name)}</strong>
+              <strong>{scoreDisplayName(selectedParticipant.full_name, selectedParticipant.nickname)}</strong>
               <small>{selectedParticipant.participant_code} · {selectedCamp.camp_name}</small>
             </div>
             <div className="scoring-session-meta">
