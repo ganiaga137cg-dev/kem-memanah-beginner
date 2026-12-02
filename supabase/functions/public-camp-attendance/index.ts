@@ -393,7 +393,7 @@ Deno.serve(async (req: Request) => {
       const endNumber = Number(body?.end_number);
       const arrowScores = body?.arrow_scores;
       if (!sessionId || ![70, 60, 50, 40, 30].includes(distance) ||
-          !Number.isInteger(setNumber) || setNumber < 1 || setNumber > 4 ||
+          !Number.isInteger(setNumber) || setNumber < 1 || setNumber > 2 ||
           !Number.isInteger(endNumber) || endNumber < 1 || endNumber > 6 ||
           !Array.isArray(arrowScores) || arrowScores.length !== 6 ||
           !arrowScores.every((value: unknown) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 10)) {
