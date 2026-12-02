@@ -50,7 +50,9 @@ function dateLabel(value: string) {
 }
 function downloadCsv(filename: string, rows: unknown[][]) {
   const csv = rows.map((row) => row.map((value) => {
-    const text = String(value ?? "");
+    const raw = String(value ?? "");
+    const text = typeof value === "number" ? raw
+      : ["=", "+", "-", "@", "\\t", "\\r"].includes(raw.charAt(0)) ? "'" + raw : raw;
     return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
   }).join(",")).join("\r\n");
   const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
@@ -446,7 +448,7 @@ export default function MeritManagement({
             <p className="muted-copy">Setiap pelarasan memerlukan sebab dan direkodkan dalam sejarah audit.</p>
             <form className="form-stack" onSubmit={submitAdjustment}>
               <label>Atlet<select required value={adjustParticipantId} onChange={(event) => setAdjustParticipantId(event.target.value)}>
-                <option value="">Pilih atlet</option>{participants.filter((person) => rankings.some((row) => row.participant_id === person.id)).map((person) =>
+                <option value="">Pilih atlet</option>{participants.filter((person) => activeParticipantIds.includes(person.id)).map((person) =>
                   <option key={person.id} value={person.id}>{scoreDisplayName(person.full_name, person.nickname)}</option>)}
               </select></label>
               <label>Jumlah merit (positif / negatif)<input type="number" step="1" min="-1000" max="1000" value={adjustPoints} onChange={(event) => setAdjustPoints(event.target.value)} required /></label>
