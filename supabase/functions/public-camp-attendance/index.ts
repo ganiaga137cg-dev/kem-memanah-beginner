@@ -94,7 +94,7 @@ Deno.serve(async (req: Request) => {
     if (!token || token.length < 32 || token.length > 128) {
       return json({ error: "QR tidak sah. Sila imbas kad QR peserta yang betul." }, 400);
     }
-    if (action !== "lookup" && action !== "checkin" && action !== "upload_photo" && action !== "arrow_submit") {
+    if (!["lookup", "checkin", "upload_photo", "arrow_submit", "score_submit", "er_submit"].includes(String(action))) {
       return json({ error: "Tindakan tidak disokong." }, 400);
     }
     const identity = await getParticipantByToken(token);
@@ -102,7 +102,7 @@ Deno.serve(async (req: Request) => {
     const { savedToken, participant, camp, config } = identity;
 
     if (action === "lookup") {
-      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult] = await Promise.all([
+      const [sessionsResult, attendanceResult, programResult, participantPhotoResult, arrowCountsResult, meritLedgerResult, meritRulesResult, scoreRowsResult, matchesResult] = await Promise.all([
         admin.from("training_sessions").select("id,session_title,session_date,start_time,status")
           .eq("camp_id", savedToken.camp_id).order("session_date", { ascending: true }).order("start_time", { ascending: true }),
         admin.from("attendance").select("session_id,marked_at")
@@ -118,10 +118,46 @@ Deno.serve(async (req: Request) => {
           .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id),
         admin.from("camp_merit_rules").select("daily_arrow_target,arrows_target_points,arrows_below_points")
           .eq("camp_id", savedToken.camp_id).maybeSingle(),
+        admin.from("scoring_ends")
+          .select("id,session_id,distance_m,set_number,end_number,arrow_scores,total_score,verified_at,updated_at")
+          .eq("camp_id", savedToken.camp_id).eq("participant_id", savedToken.participant_id)
+          .order("distance_m").order("set_number").order("end_number"),
+        admin.from("er_matches")
+          .select("id,camp_id,stage_name,match_number,participant_a_id,participant_b_id,score_a,score_b,winner_participant_id,scheduled_at,venue,status,notes")
+          .eq("camp_id", savedToken.camp_id)
+          .or(`participant_a_id.eq.${savedToken.participant_id},participant_b_id.eq.${savedToken.participant_id}`)
+          .order("stage_name").order("match_number"),
       ]);
       if (sessionsResult.error || attendanceResult.error || programResult.error || participantPhotoResult.error ||
-          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error) {
+          arrowCountsResult.error || meritLedgerResult.error || meritRulesResult.error || scoreRowsResult.error || matchesResult.error) {
         return json({ error: "Maklumat peserta, jadual atau rekod latihan gagal dimuatkan." }, 500);
+      }
+      const participantMatches = matchesResult.data ?? [];
+      const matchIds = participantMatches.map((item) => item.id);
+      let erEnds: Record<string, unknown>[] = [];
+      let ownErSubmissions: Record<string, unknown>[] = [];
+      let opponents: Record<string, unknown>[] = [];
+      if (matchIds.length) {
+        const opponentIds = [...new Set(participantMatches.map((item) =>
+          item.participant_a_id === savedToken.participant_id ? item.participant_b_id : item.participant_a_id
+        ).filter((id): id is string => Boolean(id)))];
+        const [erEndsResult, ownSubmissionsResult, opponentsResult] = await Promise.all([
+          admin.from("er_match_ends")
+            .select("id,match_id,end_number,is_shoot_off,arrow_scores_a,arrow_scores_b,total_score_a,total_score_b,set_points_a,set_points_b,shoot_off_distance_a_mm,shoot_off_distance_b_mm,winner_side")
+            .in("match_id", matchIds).order("match_id").order("end_number"),
+          admin.from("er_match_end_submissions")
+            .select("id,match_id,participant_id,end_number,is_shoot_off,arrow_scores,shoot_off_distance_mm,submitted_at")
+            .in("match_id", matchIds).eq("participant_id", savedToken.participant_id).order("end_number"),
+          opponentIds.length
+            ? admin.from("participants").select("id,full_name,participant_code").in("id", opponentIds)
+            : Promise.resolve({ data: [], error: null }),
+        ]);
+        if (erEndsResult.error || ownSubmissionsResult.error || opponentsResult.error) {
+          return json({ error: "Rekod Elimination Round gagal dimuatkan." }, 500);
+        }
+        erEnds = (erEndsResult.data ?? []) as unknown as Record<string, unknown>[];
+        ownErSubmissions = (ownSubmissionsResult.data ?? []) as unknown as Record<string, unknown>[];
+        opponents = (opponentsResult.data ?? []) as unknown as Record<string, unknown>[];
       }
       let photoUrl: string | null = null;
       const photoPath = participantPhotoResult.data?.photo_path;
@@ -141,11 +177,16 @@ Deno.serve(async (req: Request) => {
         };
       });
       return json({
-        participant: { full_name: participant.full_name, photo_url: photoUrl },
-        camp: { camp_name: camp.camp_name, start_date: camp.start_date, end_date: camp.end_date, location: camp.location },
+        participant: { id: savedToken.participant_id, full_name: participant.full_name, photo_url: photoUrl },
+        camp: { id: savedToken.camp_id, camp_name: camp.camp_name, start_date: camp.start_date, end_date: camp.end_date, location: camp.location },
         sessions,
         program: programResult.data ?? [],
         arrow_counts: arrowCountsResult.data ?? [],
+        scoring_ends: scoreRowsResult.data ?? [],
+        er_matches: participantMatches,
+        er_match_ends: erEnds,
+        er_submissions: ownErSubmissions,
+        er_opponents: opponents,
         merit_points: (meritLedgerResult.data ?? []).reduce((sum, item) => sum + Number(item.points ?? 0), 0),
         arrow_rule: {
           daily_arrow_target: meritRulesResult.data?.daily_arrow_target ?? 250,
@@ -222,6 +263,186 @@ Deno.serve(async (req: Request) => {
       return json({ uploaded: true, photo_url: signedPhoto?.signedUrl ?? null });
     }
 
+
+    if (action === "score_submit") {
+      const sessionId = typeof body?.session_id === "string" ? body.session_id : "";
+      const distance = Number(body?.distance_m);
+      const setNumber = Number(body?.set_number);
+      const endNumber = Number(body?.end_number);
+      const arrowScores = body?.arrow_scores;
+      if (!sessionId || ![70, 60, 50, 40, 30].includes(distance) ||
+          !Number.isInteger(setNumber) || setNumber < 1 || setNumber > 4 ||
+          !Number.isInteger(endNumber) || endNumber < 1 || endNumber > 6 ||
+          !Array.isArray(arrowScores) || arrowScores.length !== 6 ||
+          !arrowScores.every((value: unknown) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 10)) {
+        return json({ error: "Lengkapkan enam skor anak panah yang sah (0 hingga 10) dan pilih sesi, jarak, set serta end." }, 400);
+      }
+      const { data: targetSession, error: sessionError } = await admin.from("training_sessions")
+        .select("id,status").eq("id", sessionId).eq("camp_id", savedToken.camp_id).maybeSingle();
+      if (sessionError || !targetSession || targetSession.status === "cancelled") {
+        return json({ error: "Sesi latihan tidak sah atau telah dibatalkan." }, 404);
+      }
+      const keyFilter = (query: any) => query
+        .eq("camp_id", savedToken.camp_id)
+        .eq("session_id", sessionId)
+        .eq("participant_id", savedToken.participant_id)
+        .eq("distance_m", distance)
+        .eq("set_number", setNumber)
+        .eq("end_number", endNumber);
+      const { data: existing, error: existingError } = await keyFilter(
+        admin.from("scoring_ends").select("id,verified_at").maybeSingle()
+      );
+      if (existingError) {
+        console.error("Scorecard lookup failed:", existingError.message);
+        return json({ error: "Rekod scorecard tidak dapat disemak." }, 500);
+      }
+      if (existing?.verified_at) {
+        return json({ error: "End ini telah disahkan jurulatih dan dikunci." }, 409);
+      }
+      const values = { arrow_scores: arrowScores, updated_at: new Date().toISOString() };
+      let savedScore: Record<string, unknown> | null = null;
+      if (existing?.id) {
+        const { data: updated, error: updateError } = await admin.from("scoring_ends")
+          .update(values).eq("id", existing.id).is("verified_at", null)
+          .select("id,session_id,distance_m,set_number,end_number,arrow_scores,total_score,verified_at,updated_at").maybeSingle();
+        if (updateError || !updated) {
+          return json({ error: "Skor telah berubah atau telah dikunci. Muat semula scorecard." }, 409);
+        }
+        savedScore = updated;
+      } else {
+        const { data: inserted, error: insertError } = await admin.from("scoring_ends").insert({
+          camp_id: savedToken.camp_id,
+          session_id: sessionId,
+          participant_id: savedToken.participant_id,
+          distance_m: distance,
+          set_number: setNumber,
+          end_number: endNumber,
+          arrow_scores: arrowScores,
+        }).select("id,session_id,distance_m,set_number,end_number,arrow_scores,total_score,verified_at,updated_at").maybeSingle();
+        if (insertError?.code === "23505") {
+          return json({ error: "Skor end ini baru sahaja dihantar. Muat semula scorecard." }, 409);
+        }
+        if (insertError || !inserted) {
+          console.error("Scorecard submit failed:", insertError?.message);
+          return json({ error: "Skor tidak berjaya disimpan." }, 500);
+        }
+        savedScore = inserted;
+      }
+      return json({ submitted: true, record: savedScore });
+    }
+
+    if (action === "er_submit") {
+      const matchId = typeof body?.match_id === "string" ? body.match_id : "";
+      const endNumber = Number(body?.end_number);
+      const isShootOff = body?.is_shoot_off === true;
+      const arrowScores = body?.arrow_scores;
+      const distanceValue = body?.shoot_off_distance_mm;
+      const shootOffDistance = distanceValue === null || distanceValue === undefined || distanceValue === ""
+        ? null : Number(distanceValue);
+      const expectedCount = isShootOff ? 1 : 3;
+      if (!matchId || !Number.isInteger(endNumber) || endNumber < 1 ||
+          !Array.isArray(arrowScores) || arrowScores.length !== expectedCount ||
+          !arrowScores.every((value: unknown) => Number.isInteger(value) && Number(value) >= 0 && Number(value) <= 10) ||
+          (shootOffDistance !== null && (!Number.isFinite(shootOffDistance) || shootOffDistance < 0))) {
+        return json({ error: isShootOff
+          ? "Masukkan satu skor shoot-off yang sah (0 hingga 10) dan jarak ke pusat jika diketahui."
+          : "Lengkapkan ketiga-tiga skor anak panah yang sah (0 hingga 10)." }, 400);
+      }
+      const { data: targetMatch, error: matchError } = await admin.from("er_matches")
+        .select("id,camp_id,participant_a_id,participant_b_id,score_a,score_b,status")
+        .eq("id", matchId).eq("camp_id", savedToken.camp_id).maybeSingle();
+      if (matchError || !targetMatch || savedToken.participant_id !== targetMatch.participant_a_id &&
+          savedToken.participant_id !== targetMatch.participant_b_id) {
+        return json({ error: "Perlawanan ini bukan milik rekod pemanah anda." }, 403);
+      }
+      if (!targetMatch.participant_b_id || targetMatch.status !== "in_progress") {
+        return json({ error: "Skor hanya boleh dihantar selepas jurulatih memulakan perlawanan." }, 409);
+      }
+      const { data: history, error: historyError } = await admin.from("er_match_ends")
+        .select("end_number,is_shoot_off,winner_side")
+        .eq("match_id", matchId).order("end_number");
+      if (historyError) return json({ error: "Sejarah end tidak dapat disemak." }, 500);
+      const ends = history ?? [];
+      const normalEndCount = ends.filter((item) => !item.is_shoot_off).length;
+      const shootOffHistory = ends.filter((item) => item.is_shoot_off);
+      let expectedEnd = 0;
+      let expectedShootOff = false;
+      if (normalEndCount < 5) {
+        expectedEnd = normalEndCount + 1;
+      } else if (Number(targetMatch.score_a ?? 0) === 5 && Number(targetMatch.score_b ?? 0) === 5) {
+        const lastShootOff = shootOffHistory[shootOffHistory.length - 1];
+        if (!lastShootOff || lastShootOff.winner_side === "pending") {
+          expectedEnd = 6 + shootOffHistory.length;
+          expectedShootOff = true;
+        }
+      }
+      if (!expectedEnd || endNumber !== expectedEnd || isShootOff !== expectedShootOff) {
+        return json({ error: "End ini belum dibuka atau perlawanan telah selesai. Muat semula keputusan." }, 409);
+      }
+      const { data: finalEnd, error: finalEndError } = await admin.from("er_match_ends")
+        .select("id").eq("match_id", matchId).eq("end_number", endNumber).maybeSingle();
+      if (finalEndError) return json({ error: "Status end tidak dapat disemak." }, 500);
+      if (finalEnd) return json({ error: "End ini telah dimuktamadkan dan dikunci." }, 409);
+
+      const { error: saveError } = await admin.from("er_match_end_submissions").upsert({
+        match_id: matchId,
+        participant_id: savedToken.participant_id,
+        end_number: endNumber,
+        is_shoot_off: isShootOff,
+        arrow_scores: arrowScores,
+        shoot_off_distance_mm: isShootOff ? shootOffDistance : null,
+        submitted_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }, { onConflict: "match_id,participant_id,end_number" });
+      if (saveError) {
+        console.error("ER participant submission failed:", saveError.message);
+        return json({ error: "Skor anda tidak berjaya disimpan. Muat semula dan cuba semula." }, 500);
+      }
+
+      const { data: pairSubmissions, error: pairError } = await admin.from("er_match_end_submissions")
+        .select("participant_id,is_shoot_off,arrow_scores,shoot_off_distance_mm")
+        .eq("match_id", matchId).eq("end_number", endNumber);
+      if (pairError) return json({ error: "Status penghantaran kedua-dua pemanah tidak dapat disemak." }, 500);
+      const submissionA = (pairSubmissions ?? []).find((item) => item.participant_id === targetMatch.participant_a_id);
+      const submissionB = (pairSubmissions ?? []).find((item) => item.participant_id === targetMatch.participant_b_id);
+      if (!submissionA || !submissionB) {
+        return json({ submitted: true, waiting_for_opponent: true, own_submission: true });
+      }
+      if (submissionA.is_shoot_off !== isShootOff || submissionB.is_shoot_off !== isShootOff) {
+        return json({ error: "Format end kedua-dua pemanah tidak sepadan. Hubungi jurulatih." }, 409);
+      }
+      const scoreA = (submissionA.arrow_scores as number[]).reduce((sum, value) => sum + Number(value), 0);
+      const scoreB = (submissionB.arrow_scores as number[]).reduce((sum, value) => sum + Number(value), 0);
+      if (isShootOff && scoreA === scoreB &&
+          (submissionA.shoot_off_distance_mm === null || submissionB.shoot_off_distance_mm === null)) {
+        return json({
+          submitted: true,
+          waiting_for_opponent: false,
+          needs_shoot_off_distance: true,
+          message: "Skor shoot-off seri. Kedua-dua pemanah perlu masukkan jarak anak panah dari pusat sasaran dalam mm.",
+        });
+      }
+
+      const { data: createdEnd, error: createEndError } = await admin.from("er_match_ends").insert({
+        match_id: matchId,
+        end_number: endNumber,
+        is_shoot_off: isShootOff,
+        arrow_scores_a: submissionA.arrow_scores,
+        arrow_scores_b: submissionB.arrow_scores,
+        shoot_off_distance_a_mm: isShootOff ? submissionA.shoot_off_distance_mm : null,
+        shoot_off_distance_b_mm: isShootOff ? submissionB.shoot_off_distance_mm : null,
+      }).select("id,match_id,end_number,is_shoot_off,arrow_scores_a,arrow_scores_b,total_score_a,total_score_b,set_points_a,set_points_b,shoot_off_distance_a_mm,shoot_off_distance_b_mm,winner_side").maybeSingle();
+      if (createEndError?.code === "23505") {
+        const { data: racedEnd } = await admin.from("er_match_ends").select("*")
+          .eq("match_id", matchId).eq("end_number", endNumber).maybeSingle();
+        return json({ submitted: true, waiting_for_opponent: false, end: racedEnd ?? null });
+      }
+      if (createEndError || !createdEnd) {
+        console.error("ER final end creation failed:", createEndError?.message);
+        return json({ error: "Skor kedua-dua pemanah telah diterima tetapi end gagal dimuktamadkan. Maklumkan jurulatih." }, 500);
+      }
+      return json({ submitted: true, waiting_for_opponent: false, end: createdEnd });
+    }
 
     if (action === "arrow_submit") {
       const totalArrows = body?.total_arrows;
